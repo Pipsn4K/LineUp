@@ -1,0 +1,260 @@
+import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { execSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import type { FastifyInstance } from "fastify";
+
+const testDbPath = path.resolve(process.cwd(), "prisma/test.db");
+
+describe("TeamPlaner API MVP E2E", () => {
+  let app: FastifyInstance;
+  let disconnectDb: () => Promise<void>;
+
+  beforeAll(async () => {
+    process.env.DATABASE_URL = `file:${testDbPath}`;
+    process.env.NODE_ENV = "test";
+    process.env.JWT_ACCESS_SECRET = "test-access-secret-at-least-32-characters";
+    process.env.JWT_REFRESH_SECRET = "test-refresh-secret-at-least-32-characters";
+
+    if (fs.existsSync(testDbPath)) {
+      fs.unlinkSync(testDbPath);
+    }
+    execSync("npx prisma db push --skip-generate", {
+      cwd: process.cwd(),
+      env: { ...process.env, DATABASE_URL: `file:${testDbPath}` },
+      stdio: "pipe",
+    });
+    const [{ buildApp }, { prisma }] = await Promise.all([
+      import("./app.js"),
+      import("./db.js"),
+    ]);
+    disconnectDb = () => prisma.$disconnect();
+    const built = await buildApp({ nodeEnv: "test" });
+    app = built.app;
+  });
+
+  afterAll(async () => {
+    if (app) await app.close();
+    if (disconnectDb) await disconnectDb();
+    if (fs.existsSync(testDbPath)) {
+      fs.unlinkSync(testDbPath);
+    }
+  });
+
+  it("supports full MVP flow: auth, team, invite, role rules, events, attendance, guests", async () => {
+    // 1. Register user 1 (creator / admin)
+    const reg1 = await app.inject({
+      method: "POST",
+      url: "/auth/register",
+      payload: {
+        email: "captain@volleyball.test",
+        password: "password123",
+        displayName: "Captain Lena",
+      },
+    });
+    expect(reg1.statusCode).toBe(201);
+    const body1 = reg1.json();
+    const token1 = body1.accessToken as string;
+    const user1Id = body1.user.id as string;
+
+    // 2. Register user 2
+    const reg2 = await app.inject({
+      method: "POST",
+      url: "/auth/register",
+      payload: {
+        email: "player2@volleyball.test",
+        password: "password123",
+        displayName: "Marco",
+      },
+    });
+    expect(reg2.statusCode).toBe(201);
+    const body2 = reg2.json();
+    const token2 = body2.accessToken as string;
+    const user2Id = body2.user.id as string;
+
+    // 3. Refresh token rotation works
+    const refreshRes = await app.inject({
+      method: "POST",
+      url: "/auth/refresh",
+      payload: { refreshToken: body1.refreshToken },
+    });
+    expect(refreshRes.statusCode).toBe(200);
+    expect(refreshRes.json().accessToken).toBeTruthy();
+
+    // 4. Create team -> creator becomes ADMIN
+    const teamRes = await app.inject({
+      method: "POST",
+      url: "/teams",
+      headers: { authorization: `Bearer ${token1}` },
+      payload: { name: "VC Test Smash", sport: "volleyball" },
+    });
+    expect(teamRes.statusCode).toBe(201);
+    const teamId = teamRes.json().team.id as string;
+    expect(teamRes.json().team.role).toBe("ADMIN");
+
+    // 5. Create invite link (admin) & preview without auth
+    const invRes = await app.inject({
+      method: "POST",
+      url: `/teams/${teamId}/invites`,
+      headers: { authorization: `Bearer ${token1}` },
+      payload: { maxUses: 5, expiresInDays: 7 },
+    });
+    expect(invRes.statusCode).toBe(201);
+    const inviteToken = invRes.json().invite.token as string;
+
+    const previewRes = await app.inject({
+      method: "GET",
+      url: `/invites/${inviteToken}`,
+    });
+    expect(previewRes.statusCode).toBe(200);
+    expect(previewRes.json().invite.teamName).toBe("VC Test Smash");
+    expect(previewRes.json().invite.valid).toBe(true);
+
+    // 6. User 2 joins via invite
+    const joinRes = await app.inject({
+      method: "POST",
+      url: `/invites/${inviteToken}/accept`,
+      headers: { authorization: `Bearer ${token2}` },
+    });
+    expect(joinRes.statusCode).toBe(201);
+    expect(joinRes.json().team.role).toBe("MEMBER");
+
+    // 7. Member list must not expose email addresses
+    const membersRes = await app.inject({
+      method: "GET",
+      url: `/teams/${teamId}/members`,
+      headers: { authorization: `Bearer ${token2}` },
+    });
+    expect(membersRes.statusCode).toBe(200);
+    const members = membersRes.json().members as Array<Record<string, unknown>>;
+    expect(members).toHaveLength(2);
+    expect(members[0].email).toBeUndefined();
+
+    // 8. Member cannot create events (403)
+    const forbiddenEvent = await app.inject({
+      method: "POST",
+      url: `/teams/${teamId}/events`,
+      headers: { authorization: `Bearer ${token2}` },
+      payload: {
+        type: "CUP",
+        title: "Unauthorized Cup",
+        startsAt: "2027-01-10T14:00:00.000Z",
+        endsAt: "2027-01-10T17:00:00.000Z",
+      },
+    });
+    expect(forbiddenEvent.statusCode).toBe(403);
+
+    // 9. Last admin cannot demote themselves
+    const demoteLastAdmin = await app.inject({
+      method: "PATCH",
+      url: `/teams/${teamId}/members/${user1Id}`,
+      headers: { authorization: `Bearer ${token1}` },
+      payload: { role: "MEMBER" },
+    });
+    expect(demoteLastAdmin.statusCode).toBe(400);
+
+    // 10. Create weekly training series -> materializes occurrences
+    const today = new Date().toISOString().slice(0, 10);
+    const seriesRes = await app.inject({
+      method: "POST",
+      url: `/teams/${teamId}/series`,
+      headers: { authorization: `Bearer ${token1}` },
+      payload: {
+        title: "Weekly Training",
+        weekday: 2,
+        startTime: "19:30",
+        endTime: "21:30",
+        location: "Sporthalle Mitte",
+        minParticipants: 6,
+        validFrom: today,
+      },
+    });
+    expect(seriesRes.statusCode).toBe(201);
+    expect(seriesRes.json().materializedCount).toBeGreaterThanOrEqual(8);
+
+    // 11. Create one-off Cup Game event
+    const futureStart = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    const futureEnd = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000 + 3 * 3600 * 1000).toISOString();
+    const cupRes = await app.inject({
+      method: "POST",
+      url: `/teams/${teamId}/events`,
+      headers: { authorization: `Bearer ${token1}` },
+      payload: {
+        type: "CUP",
+        title: "Pokalspiel Round 1",
+        startsAt: futureStart,
+        endsAt: futureEnd,
+        location: "Arena Nord",
+        minParticipants: 6,
+      },
+    });
+    expect(cupRes.statusCode).toBe(201);
+    const cupEventId = cupRes.json().event.id as string;
+
+    // 12. User 2 responds YES with comment
+    const attRes = await app.inject({
+      method: "PUT",
+      url: `/events/${cupEventId}/attendance`,
+      headers: { authorization: `Bearer ${token2}` },
+      payload: { status: "YES", comment: "I can drive 3 people" },
+    });
+    expect(attRes.statusCode).toBe(200);
+
+    // 13. Admin adds a guest player
+    const guestRes = await app.inject({
+      method: "POST",
+      url: `/events/${cupEventId}/guests`,
+      headers: { authorization: `Bearer ${token1}` },
+      payload: { name: "Alex (Guest)", note: "Outside hitter" },
+    });
+    expect(guestRes.statusCode).toBe(201);
+    const guestId = guestRes.json().guest.id as string;
+
+    // 14. User 2 cannot delete admin's guest (403)
+    const delGuestForbidden = await app.inject({
+      method: "DELETE",
+      url: `/events/${cupEventId}/guests/${guestId}`,
+      headers: { authorization: `Bearer ${token2}` },
+    });
+    expect(delGuestForbidden.statusCode).toBe(403);
+
+    // 15. Overview shows 1 YES, 1 OPEN, 1 GUEST
+    const overviewRes = await app.inject({
+      method: "GET",
+      url: `/events/${cupEventId}/attendance`,
+      headers: { authorization: `Bearer ${token1}` },
+    });
+    expect(overviewRes.statusCode).toBe(200);
+    const overview = overviewRes.json();
+    expect(overview.counts.yes).toBe(1);
+    expect(overview.counts.open).toBe(1);
+    expect(overview.counts.guests).toBe(1);
+    expect(overview.counts.totalConfirmed).toBe(2);
+
+    // 16. Admin promotes user 2 to ADMIN
+    const promoteRes = await app.inject({
+      method: "PATCH",
+      url: `/teams/${teamId}/members/${user2Id}`,
+      headers: { authorization: `Bearer ${token1}` },
+      payload: { role: "ADMIN" },
+    });
+    expect(promoteRes.statusCode).toBe(200);
+    expect(promoteRes.json().member.role).toBe("ADMIN");
+
+    // 17. Now user 2 (as admin) can delete the guest & cancel the event
+    const delGuestOk = await app.inject({
+      method: "DELETE",
+      url: `/events/${cupEventId}/guests/${guestId}`,
+      headers: { authorization: `Bearer ${token2}` },
+    });
+    expect(delGuestOk.statusCode).toBe(200);
+
+    const cancelRes = await app.inject({
+      method: "POST",
+      url: `/events/${cupEventId}/cancel`,
+      headers: { authorization: `Bearer ${token2}` },
+    });
+    expect(cancelRes.statusCode).toBe(200);
+    expect(cancelRes.json().event.cancelled).toBe(true);
+  });
+});
