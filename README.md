@@ -65,8 +65,64 @@ All seeded accounts use password `volleyball123`:
 
 ## Split Hosting (GitHub Pages + Self-Hosted API)
 
-1. Build `apps/web` with:
-   - `VITE_API_URL=https://api.yourdomain.example`
-   - `VITE_APP_BASE=/your-repo-name/`
-   - `VITE_USE_HASH_ROUTER=true` (recommended on GitHub Pages)
-2. Expose `apps/api` over HTTPS (e.g. Caddy, Traefik, or Cloudflare Tunnel) and set `CORS_ORIGIN=https://yourusername.github.io`.
+1. Host the API and its database separately. Expose the API over HTTPS and set
+   `CORS_ORIGIN=https://pipsn4k.github.io` on the API (no `/LineUp/` path).
+2. The Pages workflow defaults to LineUp's Tailscale Funnel URL. To use
+   a different API, set the repository variable `VITE_API_URL` under
+   **Settings → Secrets and variables → Actions → Variables** to its public
+   HTTPS base URL, including any API path prefix. The URL is bundled into the
+   frontend. Keep database and JWT settings on the API host; the workflow does
+   not use the local `.env`.
+3. In **Settings → Pages**, set **Build and deployment → Source** to
+   **GitHub Actions**. Merge the workflow into `main` to publish at
+   <https://pipsn4k.github.io/LineUp/>.
+
+Every push to `main` (including a merge) rebuilds and deploys the frontend.
+After changing the API URL, run **Deploy frontend to GitHub Pages** from the
+**Actions** tab on `main` to rebuild without another merge. The workflow uses
+the Pages base path and hash routing so invite links and refreshed routes work
+on the static host.
+
+### Raspberry Pi with Tailscale Funnel
+
+Funnel publishes just the API over HTTPS, without port forwarding on the router.
+[Install Tailscale on the Pi](https://tailscale.com/download/linux) and connect
+it to your Tailscale account with `sudo tailscale up` if it isn't connected yet.
+
+In the LineUp checkout **on the Pi**, use your existing `.env` or copy
+`.env.example` if you don't have one. Set these values there:
+
+```dotenv
+API_BIND_ADDRESS=127.0.0.1
+CORS_ORIGIN=https://pipsn4k.github.io
+COOKIE_SECURE=true
+COOKIE_SAME_SITE=none
+```
+
+Replace any example values for `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`
+with two different secrets (run `openssl rand -hex 32` once for each). If the
+Pi already uses strong secrets, keep them. Do not copy these values to GitHub.
+
+On the Pi, use the same Compose project as your existing LineUp deployment
+to retain the SQLite volume:
+
+```sh
+docker compose up -d --build api
+curl -fsS http://127.0.0.1:3000/health
+sudo tailscale funnel --bg http://127.0.0.1:3000
+tailscale funnel status
+```
+
+If Tailscale prompts you to enable Funnel or HTTPS, follow the link in the
+terminal and rerun the Funnel command. Use the resulting
+`https://<pi>.<tailnet>.ts.net` URL (without `/health`) for `VITE_API_URL` in
+GitHub. Before deploying Pages, verify that the public URL works and allows
+requests from the frontend origin:
+
+```sh
+curl -fsSi -H 'Origin: https://pipsn4k.github.io' 'https://<pi>.<tailnet>.ts.net/health'
+```
+
+Expect HTTP 200, `"ok":true`, and
+`Access-Control-Allow-Origin: https://pipsn4k.github.io`. Then merge to
+`main` or run the Pages workflow manually if it is already on `main`.

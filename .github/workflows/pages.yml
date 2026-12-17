@@ -1,0 +1,61 @@
+name: Deploy frontend to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: npm ci
+      - run: npm run build --workspace=@teamplaner/shared
+      - name: Build frontend
+        env:
+          VITE_APP_BASE: ${{ steps.pages.outputs.base_path }}/
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://homeassistant.tail581416.ts.net' }}
+          VITE_USE_HASH_ROUTER: "true"
+        run: |
+          VITE_API_URL=$(node --input-type=module <<'JS'
+          const apiUrl = URL.parse(process.env.VITE_API_URL);
+          if (apiUrl?.protocol !== "https:" || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash) {
+            console.error("Set the repository Actions variable VITE_API_URL to the public HTTPS API base URL.");
+            process.exit(1);
+          }
+          console.log(apiUrl.href.replace(/\/+$/, ""));
+          JS
+          )
+          export VITE_API_URL
+          npm run build --workspace=@teamplaner/web
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
