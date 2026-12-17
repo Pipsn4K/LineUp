@@ -67,11 +67,12 @@ All seeded accounts use password `volleyball123`:
 
 1. Host the API and its database separately. Expose the API over HTTPS and set
    `CORS_ORIGIN=https://pipsn4k.github.io` on the API (no `/LineUp/` path).
-2. In GitHub, go to **Settings → Secrets and variables → Actions → Variables**
-   and add the repository variable `VITE_API_URL` (for example,
-   `https://api.yourdomain.example`, including any API path prefix). This URL
-   is public and is bundled into the frontend. Keep database and JWT settings
-   on the API host; the workflow does not use the local `.env`.
+2. The Pages workflow defaults to LineUp's Tailscale Funnel URL. To use
+   a different API, set the repository variable `VITE_API_URL` under
+   **Settings → Secrets and variables → Actions → Variables** to its public
+   HTTPS base URL, including any API path prefix. The URL is bundled into the
+   frontend. Keep database and JWT settings on the API host; the workflow does
+   not use the local `.env`.
 3. In **Settings → Pages**, set **Build and deployment → Source** to
    **GitHub Actions**. Merge the workflow into `main` to publish at
    <https://pipsn4k.github.io/LineUp/>.

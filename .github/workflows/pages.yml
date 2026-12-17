@@ -29,7 +29,7 @@ jobs:
       - name: Build frontend
         env:
           VITE_APP_BASE: ${{ steps.pages.outputs.base_path }}/
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://homeassistant.tail581416.ts.net' }}
           VITE_USE_HASH_ROUTER: "true"
         run: |
           VITE_API_URL=$(node --input-type=module <<'JS'
