@@ -1,0 +1,143 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { CheckCircle2, Users, XCircle } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { api, ApiError, type InvitePreviewDTO } from "../lib/api";
+
+export function JoinPage() {
+  const { token } = useParams<{ token: string }>();
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+
+  const [preview, setPreview] = useState<InvitePreviewDTO | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [joining, setJoining] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    setLoading(true);
+    api
+      .previewInvite(token)
+      .then((res) => setPreview(res.invite))
+      .catch((err) => {
+        setError(err instanceof ApiError ? err.message : "Invite link not found");
+      })
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  const handleAccept = async () => {
+    if (!token) return;
+    setJoining(true);
+    setError(null);
+    try {
+      const res = await api.acceptInvite(token);
+      navigate(`/teams/${res.team.id}`, { replace: true });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not join team");
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  if (loading || authLoading) {
+    return (
+      <div className="mx-auto max-w-md pt-10">
+        <div className="h-56 animate-pulse rounded-2xl bg-slate-200/70" />
+      </div>
+    );
+  }
+
+  const redirectParam = encodeURIComponent(`/join/${token}`);
+
+  return (
+    <div className="mx-auto max-w-md pt-6 sm:pt-12">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm text-center">
+        {!preview ? (
+          <>
+            <XCircle className="mx-auto h-12 w-12 text-rose-500" />
+            <h1 className="mt-4 text-xl font-bold text-slate-900">Invite not available</h1>
+            <p className="mt-2 text-sm text-slate-600">{error ?? "This link is invalid."}</p>
+            <Link
+              to="/teams"
+              className="mt-6 inline-block rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white"
+            >
+              Go to My Teams
+            </Link>
+          </>
+        ) : !preview.valid ? (
+          <>
+            <XCircle className="mx-auto h-12 w-12 text-rose-500" />
+            <h1 className="mt-4 text-xl font-bold text-slate-900">{preview.teamName}</h1>
+            <p className="mt-2 text-sm text-rose-600">
+              {preview.reason ?? "This invite link is no longer valid."}
+            </p>
+            <Link
+              to="/teams"
+              className="mt-6 inline-block rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white"
+            >
+              Go to My Teams
+            </Link>
+          </>
+        ) : (
+          <>
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-court-100 text-court-700">
+              <Users className="h-7 w-7" />
+            </div>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-court-600">
+              Team Invitation · {preview.sport}
+            </p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900">{preview.teamName}</h1>
+            <p className="mt-2 text-sm text-slate-500">
+              {preview.memberCount} {preview.memberCount === 1 ? "member" : "members"} currently in
+              this team
+            </p>
+
+            {error && (
+              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+                {error}
+              </div>
+            )}
+
+            {user ? (
+              <div className="mt-6 space-y-3">
+                <p className="text-xs text-slate-500">
+                  Signed in as <strong>{user.displayName}</strong>
+                </p>
+                <button
+                  type="button"
+                  onClick={handleAccept}
+                  disabled={joining}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-court-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-court-700 disabled:opacity-60"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {joining ? "Joining..." : `Join ${preview.teamName}`}
+                </button>
+              </div>
+            ) : (
+              <div className="mt-6 space-y-3">
+                <p className="text-sm text-slate-600">
+                  Please log in or create an account to join this team.
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Link
+                    to={`/login?redirect=${redirectParam}`}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    Log in
+                  </Link>
+                  <Link
+                    to={`/register?redirect=${redirectParam}`}
+                    className="rounded-xl bg-court-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-court-700"
+                  >
+                    Sign up
+                  </Link>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
