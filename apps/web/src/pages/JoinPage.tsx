@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, Users, XCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api, ApiError, type InvitePreviewDTO } from "../lib/api";
@@ -7,38 +7,70 @@ import { api, ApiError, type InvitePreviewDTO } from "../lib/api";
 export function JoinPage() {
   const { token } = useParams<{ token: string }>();
   const { user, loading: authLoading } = useAuth();
+  const { key: locationKey, state } = useLocation();
   const navigate = useNavigate();
 
   const [preview, setPreview] = useState<InvitePreviewDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [joining, setJoining] = useState(false);
+  const [requestedLocation, setRequestedLocation] = useState<string | null>(null);
+  const joinRequest = useRef<{
+    locationKey: string;
+    userId: string;
+    result: ReturnType<typeof api.acceptInvite>;
+  } | null>(null);
 
   useEffect(() => {
     if (!token) return;
+    let active = true;
     setLoading(true);
+    setError(null);
     api
       .previewInvite(token)
-      .then((res) => setPreview(res.invite))
+      .then((res) => {
+        if (active) setPreview(res.invite);
+      })
       .catch((err) => {
+        if (!active) return;
+        setPreview(null);
         setError(err instanceof ApiError ? err.message : "Invite link not found");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [token]);
 
-  const handleAccept = async () => {
-    if (!token) return;
-    setJoining(true);
+  const userId = user?.id;
+  const canJoin = !authLoading && preview?.token === token && preview?.valid;
+  const autoJoin = !!userId && state?.acceptInviteFor === userId;
+  const joining = autoJoin || requestedLocation === locationKey;
+
+  useEffect(() => {
+    if (!token || !userId || !canJoin || !joining) return;
+    let active = true;
     setError(null);
-    try {
-      const res = await api.acceptInvite(token);
-      navigate(`/teams/${res.team.id}`, { replace: true });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not join team");
-    } finally {
-      setJoining(false);
+    if (joinRequest.current?.locationKey !== locationKey || joinRequest.current.userId !== userId) {
+      joinRequest.current = { locationKey, userId, result: api.acceptInvite(token) };
     }
-  };
+    joinRequest.current.result.then(
+      (res) => {
+        if (active) navigate(`/teams/${res.team.id}`, { replace: true });
+      },
+      (err) => {
+        if (!active) return;
+        joinRequest.current = null;
+        setError(err instanceof ApiError ? err.message : "Could not join team");
+        setRequestedLocation(null);
+        if (autoJoin) navigate(`/join/${token}`, { replace: true });
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [autoJoin, canJoin, joining, locationKey, navigate, token, userId]);
 
   if (loading || authLoading) {
     return (
@@ -94,7 +126,7 @@ export function JoinPage() {
             </p>
 
             {error && (
-              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
+              <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
                 {error}
               </div>
             )}
@@ -106,7 +138,7 @@ export function JoinPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={handleAccept}
+                  onClick={() => setRequestedLocation(locationKey)}
                   disabled={joining}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-court-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-court-700 disabled:opacity-60"
                 >

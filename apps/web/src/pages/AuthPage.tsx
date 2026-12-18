@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, matchPath, useNavigate, useSearchParams } from "react-router-dom";
 import { Volleyball } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../lib/api";
@@ -23,10 +23,15 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
     try {
       if (mode === "login") {
         await login({ email, password });
-      } else {
-        await register({ email, password, displayName });
+        navigate(redirect, { replace: true });
+        return;
       }
-      navigate(redirect, { replace: true });
+
+      const user = await register({ email, password, displayName });
+      navigate(redirect, {
+        replace: true,
+        state: matchPath("/join/:token", redirect) ? { acceptInviteFor: user.id } : undefined,
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
     } finally {
