@@ -68,6 +68,14 @@ export const updateMemberRoleSchema = z.object({
 });
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 
+export const updateMemberSchema = updateMemberRoleSchema
+  .partial()
+  .extend({ isTrainer: z.boolean().optional() })
+  .refine((input) => input.role !== undefined || input.isTrainer !== undefined, {
+    message: "Provide a role or Trainer label to update",
+  });
+export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
+
 export const createInviteSchema = z.object({
   expiresAt: z.string().datetime().nullable().optional(),
   expiresInDays: z.number().int().min(1).max(365).nullable().optional(),

@@ -10,6 +10,7 @@ import type {
   RegisterInput,
   TeamRole,
   UpdateEventInput,
+  UpdateMemberInput,
   UpdateProfileInput,
   UpdateSeriesInput,
   UpdateTeamInput,
@@ -160,6 +161,7 @@ export interface TeamMemberDTO {
   userId: string;
   displayName: string;
   role: TeamRole;
+  isTrainer: boolean;
   joinedAt: string;
 }
 
@@ -343,10 +345,10 @@ export const api = {
 
   getMembers: (teamId: string) =>
     apiFetch<{ members: TeamMemberDTO[] }>(`/teams/${teamId}/members`),
-  updateMemberRole: (teamId: string, userId: string, role: TeamRole) =>
+  updateMember: (teamId: string, userId: string, input: UpdateMemberInput) =>
     apiFetch<{ member: TeamMemberDTO }>(`/teams/${teamId}/members/${userId}`, {
       method: "PATCH",
-      body: JSON.stringify({ role }),
+      body: JSON.stringify(input),
     }),
   removeMember: (teamId: string, userId: string) =>
     apiFetch<{ ok: boolean }>(`/teams/${teamId}/members/${userId}`, {

@@ -127,10 +127,44 @@ describe("TeamPlaner API MVP E2E", () => {
     });
     expect(membersRes.statusCode).toBe(200);
     const members = membersRes.json().members as Array<Record<string, unknown>>;
-    expect(members).toHaveLength(2);
+    expect(members).toMatchObject([
+      { userId: user1Id, role: "ADMIN", isTrainer: false },
+      { userId: user2Id, role: "MEMBER", isTrainer: false },
+    ]);
     expect(members[0].email).toBeUndefined();
 
-    // 8. Member cannot create events (403)
+    // Admin can label both members without changing their roles.
+    const setTrainer = (userId: string, token: string, isTrainer: boolean) =>
+      app.inject({
+        method: "PATCH",
+        url: `/teams/${teamId}/members/${userId}`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { isTrainer },
+      });
+
+    const labelMember = await setTrainer(user2Id, token1, true);
+    expect(labelMember.statusCode).toBe(200);
+    expect(labelMember.json().member).toMatchObject({ role: "MEMBER", isTrainer: true });
+
+    const labelAdmin = await setTrainer(user1Id, token1, true);
+    expect(labelAdmin.statusCode).toBe(200);
+    expect(labelAdmin.json().member).toMatchObject({ role: "ADMIN", isTrainer: true });
+
+    const forbiddenTrainerUpdate = await setTrainer(user2Id, token2, false);
+    expect(forbiddenTrainerUpdate.statusCode).toBe(403);
+
+    const trainers = await app.inject({
+      method: "GET",
+      url: `/teams/${teamId}/members`,
+      headers: { authorization: `Bearer ${token2}` },
+    });
+    expect(trainers.statusCode).toBe(200);
+    expect(trainers.json().members).toMatchObject([
+      { userId: user1Id, role: "ADMIN", isTrainer: true },
+      { userId: user2Id, role: "MEMBER", isTrainer: true },
+    ]);
+
+    // 8. Member with the Trainer label still cannot create events (403)
     const forbiddenEvent = await app.inject({
       method: "POST",
       url: `/teams/${teamId}/events`,
@@ -239,7 +273,11 @@ describe("TeamPlaner API MVP E2E", () => {
       payload: { role: "ADMIN" },
     });
     expect(promoteRes.statusCode).toBe(200);
-    expect(promoteRes.json().member.role).toBe("ADMIN");
+    expect(promoteRes.json().member).toMatchObject({ role: "ADMIN", isTrainer: true });
+
+    const removeTrainerLabel = await setTrainer(user2Id, token1, false);
+    expect(removeTrainerLabel.statusCode).toBe(200);
+    expect(removeTrainerLabel.json().member).toMatchObject({ role: "ADMIN", isTrainer: false });
 
     // 17. Now user 2 (as admin) can delete the guest & cancel the event
     const delGuestOk = await app.inject({

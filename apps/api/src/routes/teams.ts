@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { createTeamSchema, updateMemberRoleSchema, updateTeamSchema } from "@teamplaner/shared";
+import { createTeamSchema, updateMemberSchema, updateTeamSchema } from "@teamplaner/shared";
 import { prisma } from "../db.js";
 import type { AppConfig } from "../env.js";
 import { makeRequireAuth } from "../auth.js";
@@ -177,6 +177,7 @@ export async function registerTeamRoutes(app: FastifyInstance, config: AppConfig
           userId: m.user.id,
           displayName: m.user.displayName,
           role: m.role,
+          isTrainer: m.isTrainer,
           joinedAt: m.joinedAt,
         })),
       };
@@ -191,7 +192,7 @@ export async function registerTeamRoutes(app: FastifyInstance, config: AppConfig
       const requesterMembership = await requireTeamRole(request, reply, teamId, "ADMIN");
       if (!requesterMembership) return;
 
-      const input = parseBody(updateMemberRoleSchema, request.body, reply);
+      const input = parseBody(updateMemberSchema, request.body, reply);
       if (!input) return;
 
       const targetMembership = await prisma.membership.findUnique({
@@ -214,7 +215,7 @@ export async function registerTeamRoutes(app: FastifyInstance, config: AppConfig
 
       const updated = await prisma.membership.update({
         where: { id: targetMembership.id },
-        data: { role: input.role },
+        data: input,
         include: {
           user: { select: { id: true, displayName: true } },
         },
@@ -226,6 +227,7 @@ export async function registerTeamRoutes(app: FastifyInstance, config: AppConfig
           userId: updated.user.id,
           displayName: updated.user.displayName,
           role: updated.role,
+          isTrainer: updated.isTrainer,
           joinedAt: updated.joinedAt,
         },
       };
