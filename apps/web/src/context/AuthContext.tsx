@@ -6,7 +6,7 @@ interface AuthContextValue {
   user: UserDTO | null;
   loading: boolean;
   login: (input: LoginInput) => Promise<void>;
-  register: (input: RegisterInput) => Promise<void>;
+  register: (input: RegisterInput) => Promise<UserDTO>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -49,6 +49,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await api.register(input);
     setStoredTokens(res.accessToken, res.refreshToken);
     setUser(res.user);
+    return res.user;
   }, []);
 
   const logout = useCallback(async () => {
