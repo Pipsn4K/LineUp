@@ -32,8 +32,13 @@ jobs:
           set -euo pipefail
           trap 'docker logs lineup-api-ci || true; docker rm -f lineup-api-ci || true' EXIT
           docker run -d --name lineup-api-ci -p 127.0.0.1:13000:3000 \
+            -e DATABASE_URL=file:/data/teamplaner.db \
             -e CORS_ORIGIN=https://example.com lineup-api:ci
           for attempt in $(seq 1 60); do
+            if [[ "$(docker inspect --format '{{.State.Running}}' lineup-api-ci)" != "true" ]]; then
+              echo "Backend container exited before becoming healthy" >&2
+              exit 1
+            fi
             if curl -fsS --max-time 3 -H 'Origin: https://example.com' \
               -D /tmp/lineup-health-headers http://127.0.0.1:13000/health \
               -o /tmp/lineup-health.json; then

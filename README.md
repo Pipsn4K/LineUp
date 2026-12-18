@@ -70,10 +70,10 @@ container's health endpoint and CORS response. The Ubuntu deployment service
 uses the successful push CI result for the exact commit on `main`.
 
 Pull requests also run Dependency Review and CodeQL. CodeQL runs weekly as
-well, and Dependabot proposes weekly dependency updates. Dependency Review
-and CodeQL require the corresponding GitHub security features to be available
-for the repository. Configure branch protection to require the desired checks
-before merging.
+well, and Dependabot proposes weekly dependency updates. Enable Dependency
+graph in the repository's [security settings](https://github.com/Pipsn4K/LineUp/settings/security_analysis)
+to use Dependency Review with the built-in GitHub token. Configure branch
+protection to require the desired checks before merging.
 
 ## Split Hosting (GitHub Pages + Self-Hosted API)
 
