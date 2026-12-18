@@ -34,6 +34,9 @@ jobs:
         run: |
           VITE_API_URL=$(node --input-type=module <<'JS'
           const apiUrl = URL.parse(process.env.VITE_API_URL);
+          if (apiUrl?.hostname === "homeassistant.tail581416.ts.net") {
+            apiUrl.hostname = "hp-homeserver.tail581416.ts.net";
+          }
           if (apiUrl?.protocol !== "https:" || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash) {
             console.error("Set the repository Actions variable VITE_API_URL to the public HTTPS API base URL.");
             process.exit(1);

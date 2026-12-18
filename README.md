@@ -78,6 +78,8 @@ All seeded accounts use password `volleyball123`:
    <https://pipsn4k.github.io/LineUp/>.
 
 Every push to `main` (including a merge) rebuilds and deploys the frontend.
+The Pages build also maps the former Home Assistant Funnel hostname to the
+Ubuntu hostname if the repository variable still contains the old address.
 After changing the API URL, run **Deploy frontend to GitHub Pages** from the
 **Actions** tab on `main` to rebuild without another merge. The workflow uses
 the Pages base path and hash routing so invite links and refreshed routes work
@@ -179,3 +181,8 @@ endpoint and CORS before retiring the old backend. Inspect deployment logs
 with `sudo journalctl -u lineup-deploy.service`. To pause deployments, stop
 the timer and remove the activation marker. Reinstall the service files with
 `install.sh` after changes to the deployment tooling.
+
+The old Funnel can temporarily proxy to the Ubuntu API during migration.
+Once the published Pages bundle uses the Ubuntu URL, remove the temporary
+`lineup-api-bridge` container on the old server and retire its LineUp Funnel
+configuration. Keep any unrelated Tailscale services intact.
