@@ -1,0 +1,11 @@
+[Unit]
+Description=Deploy the CI-verified LineUp backend
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+ConditionPathExists=/var/lib/lineup-deploy/activated
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lineup-deploy
+TimeoutStartSec=30min

@@ -19,3 +19,5 @@ jobs:
       - run: npm run build
       - run: npm run lint
       - run: npm run test
+      - name: Verify backend container build
+        run: docker build -f apps/api/Dockerfile -t lineup-api:ci .

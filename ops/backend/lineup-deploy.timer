@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a CI-verified LineUp backend release
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -67,7 +67,7 @@ All seeded accounts use password `volleyball123`:
 
 1. Host the API and its database separately. Expose the API over HTTPS and set
    `CORS_ORIGIN=https://pipsn4k.github.io` on the API (no `/LineUp/` path).
-2. The Pages workflow defaults to LineUp's Tailscale Funnel URL. To use
+2. The Pages workflow defaults to the Ubuntu server's Tailscale Funnel URL. To use
    a different API, set the repository variable `VITE_API_URL` under
    **Settings → Secrets and variables → Actions → Variables** to its public
    HTTPS base URL, including any API path prefix. The URL is bundled into the
@@ -126,3 +126,56 @@ curl -fsSi -H 'Origin: https://pipsn4k.github.io' 'https://<pi>.<tailnet>.ts.net
 Expect HTTP 200, `"ok":true`, and
 `Access-Control-Allow-Origin: https://pipsn4k.github.io`. Then merge to
 `main` or run the Pages workflow manually if it is already on `main`.
+
+## Ubuntu backend deployment
+
+The Ubuntu server pulls the current `main` only after the push CI workflow
+has succeeded for that exact commit. A systemd timer checks every five minutes.
+The server needs outbound HTTPS access to GitHub and Docker Hub, Git, Docker
+Compose, curl, Python 3 and systemd. The repository must be publicly readable
+for the unauthenticated GitHub API and Git clone used by this setup.
+
+From a trusted checkout on the server, install the service with:
+
+```sh
+sudo ./ops/backend/install.sh
+sudo /usr/local/sbin/lineup-deploy --check
+```
+
+The installer creates `/opt/lineup` and installs the service and timer.
+Deployment remains inactive until explicitly activated. Configure
+`/opt/lineup/.env` with strong JWT secrets, `API_BIND_ADDRESS=127.0.0.1`,
+`CORS_ORIGIN=https://pipsn4k.github.io`, `COOKIE_SECURE=true` and
+`COOKIE_SAME_SITE=none`. Keep this file readable only by root.
+
+Before activating an existing installation, take a consistent SQLite backup
+of the old database and transfer it securely to the new Compose volume
+`lineup_teamplaner_data` as `teamplaner.db`. Preserve the existing JWT
+secrets if existing sessions should remain valid. Stop writes on the old
+backend during the final copy and retain a backup. Verify the restored data
+before switching traffic. The deployment script backs up an existing SQLite
+database before each subsequent deployment to
+`/var/lib/lineup-deploy/backups`. Review and rotate these backups as needed.
+
+After migration, activate and run the first deployment:
+
+```sh
+sudo touch /var/lib/lineup-deploy/activated
+sudo systemctl start lineup-deploy.service
+sudo systemctl enable --now lineup-deploy.timer
+curl -fsS http://127.0.0.1:3000/health
+```
+
+For public access, configure Tailscale Funnel on the Ubuntu server:
+
+```sh
+sudo tailscale funnel --bg http://127.0.0.1:3000
+tailscale funnel status
+```
+
+Set the repository Actions variable `VITE_API_URL` to the new public HTTPS
+Funnel URL and rerun the Pages workflow on `main`. Verify the public health
+endpoint and CORS before retiring the old backend. Inspect deployment logs
+with `sudo journalctl -u lineup-deploy.service`. To pause deployments, stop
+the timer and remove the activation marker. Reinstall the service files with
+`install.sh` after changes to the deployment tooling.

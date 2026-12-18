@@ -1,0 +1,14 @@
+.git
+.agents
+.codex
+.aws
+.env
+.env.*
+**/node_modules
+**/dist
+**/*.db
+**/*.db-*
+**/*.sqlite
+coverage
+playwright-report
+test-results
