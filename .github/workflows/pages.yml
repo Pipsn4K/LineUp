@@ -60,7 +60,7 @@ jobs:
           )
           export VITE_API_URL
           npm run build --workspace=@teamplaner/web
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: apps/web/dist
 
