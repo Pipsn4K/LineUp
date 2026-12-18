@@ -63,6 +63,18 @@ All seeded accounts use password `volleyball123`:
 - `npm run lint` – TypeScript typecheck across all workspaces
 - `npm run test` – run Vitest suites across `shared`, `api`, and `web`
 
+## GitHub Actions
+
+CI runs the workspace checks, builds both Docker images, and verifies the API
+container's health endpoint and CORS response. The Ubuntu deployment service
+uses the successful push CI result for the exact commit on `main`.
+
+Pull requests also run Dependency Review and CodeQL. CodeQL runs weekly as
+well, and Dependabot proposes weekly dependency updates. Enable Dependency
+graph in the repository's [security settings](https://github.com/Pipsn4K/LineUp/settings/security_analysis)
+to use Dependency Review with the built-in GitHub token. Configure branch
+protection to require the desired checks before merging.
+
 ## Split Hosting (GitHub Pages + Self-Hosted API)
 
 1. Host the API and its database separately. Expose the API over HTTPS and set
@@ -77,7 +89,8 @@ All seeded accounts use password `volleyball123`:
    **GitHub Actions**. Merge the workflow into `main` to publish at
    <https://pipsn4k.github.io/LineUp/>.
 
-Every push to `main` (including a merge) rebuilds and deploys the frontend.
+After CI succeeds for a push to `main` (including a merge), the Pages
+workflow builds and deploys that commit. Outdated deployments are skipped.
 The Pages build also maps the former Home Assistant Funnel hostname to the
 Ubuntu hostname if the repository variable still contains the old address.
 After changing the API URL, run **Deploy frontend to GitHub Pages** from the
