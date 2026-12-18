@@ -88,6 +88,6 @@ jobs:
             echo "Skipping an outdated deployment."
             echo "current=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         id: deployment
         if: steps.revision.outputs.current == 'true'
