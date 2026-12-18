@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Calendar, ChevronRight, Plus, Shield, Users } from "lucide-react";
 import { api, ApiError, type TeamSummaryDTO } from "../lib/api";
+import { TeamLogo } from "../components/TeamLogo";
 import { formatDateTimeShort } from "../lib/format";
 
 export function TeamsPage() {
@@ -146,13 +147,16 @@ export function TeamsPage() {
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900 group-hover:text-court-700">
-                      {team.name}
-                    </h2>
-                    <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold mt-0.5">
-                      {team.sport}
-                    </p>
+                  <div className="flex items-center gap-3">
+                    {team.hasLogo && <TeamLogo teamId={team.id} className="h-10 w-10" />}
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-bold text-slate-900 group-hover:text-court-700">
+                        {team.name}
+                      </h2>
+                      <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold mt-0.5">
+                        {team.sport}
+                      </p>
+                    </div>
                   </div>
                   {team.role === "ADMIN" ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-court-50 px-2.5 py-0.5 text-xs font-semibold text-court-700 border border-court-200">

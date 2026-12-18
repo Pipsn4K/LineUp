@@ -1,8 +1,9 @@
-import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
+import sharp from "sharp";
 
 const testDbPath = path.resolve(process.cwd(), "prisma/test.db");
 
@@ -39,6 +40,126 @@ describe("TeamPlaner API MVP E2E", () => {
     if (fs.existsSync(testDbPath)) {
       fs.unlinkSync(testDbPath);
     }
+  });
+
+  it("lets team admins manage a logo and lets only team members read it", async () => {
+    const register = async (name: string) => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/auth/register",
+        payload: { email: `${name}@volleyball.test`, password: "password123", displayName: name },
+      });
+      expect(response.statusCode).toBe(201);
+      return { authorization: `Bearer ${response.json().accessToken}` };
+    };
+    const admin = await register("logo-admin");
+    const member = await register("logo-member");
+    const outsider = await register("logo-outsider");
+    const created = await app.inject({
+      method: "POST",
+      url: "/teams",
+      headers: admin,
+      payload: { name: "Team with a logo", sport: "volleyball" },
+    });
+    expect(created.statusCode).toBe(201);
+    const teamId = created.json().team.id as string;
+    const teamUrl = `/teams/${teamId}`;
+    const logoUrl = `${teamUrl}/logo`;
+    const invite = await app.inject({
+      method: "POST",
+      url: `${teamUrl}/invites`,
+      headers: admin,
+      payload: { maxUses: 1 },
+    });
+    expect(invite.statusCode).toBe(201);
+    const joined = await app.inject({
+      method: "POST",
+      url: `/invites/${invite.json().invite.token}/accept`,
+      headers: member,
+    });
+    expect(joined.statusCode).toBe(201);
+
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mMwnlkOAAJGAUSREjh9AAAAAElFTkSuQmCC",
+      "base64"
+    );
+    const webp = Buffer.from(
+      "UklGRi4AAABXRUJQVlA4ICIAAAAwAQCdASoBAAEAAUAmJaAAA3AA/t9+P//n5n/8D/+6e4AA",
+      "base64"
+    );
+    const readLogo = (headers: { authorization: string }) =>
+      app.inject({ url: logoUrl, headers });
+    const upload = (headers: { authorization: string }, contentType: string, payload: Buffer) =>
+      app.inject({
+        method: "PUT",
+        url: logoUrl,
+        headers: { ...headers, "content-type": contentType },
+        payload,
+      });
+    const remove = (headers: { authorization: string }) =>
+      app.inject({ method: "DELETE", url: logoUrl, headers });
+
+    expect((await readLogo(member)).statusCode).toBe(404);
+    expect((await upload(member, "image/png", png)).statusCode).toBe(403);
+    expect((await upload(admin, "image/png", png)).statusCode).toBe(204);
+
+    const detail = await app.inject({ url: teamUrl, headers: member });
+    expect(detail.json().team).toMatchObject({ hasLogo: true });
+    const list = await app.inject({ url: "/teams", headers: member });
+    expect(list.json().teams).toContainEqual(expect.objectContaining({ id: teamId, hasLogo: true }));
+    expect((await app.inject({ url: logoUrl })).statusCode).toBe(401);
+    expect((await readLogo(outsider)).statusCode).toBe(403);
+    expect((await remove(member)).statusCode).toBe(403);
+
+    expect((await upload(admin, "image/svg+xml", Buffer.from("<svg/>"))).statusCode).toBe(415);
+    expect((await upload(admin, "image/png", webp)).statusCode).toBe(400);
+    expect((await upload(admin, "image/png", png.subarray(0, 40))).statusCode).toBe(400);
+    expect((await upload(admin, "image/png", Buffer.alloc(1_000_001))).statusCode).toBe(413);
+    const original = await readLogo(member);
+    expect(original.statusCode).toBe(200);
+    expect(original.headers["content-type"]).toBe("image/png");
+    expect(original.rawPayload).toEqual(png);
+
+    expect((await upload(admin, "image/webp", webp)).statusCode).toBe(204);
+    const replacement = await readLogo(member);
+    expect(replacement.headers["content-type"]).toBe("image/webp");
+    expect(replacement.rawPayload).toEqual(webp);
+
+    const members = await app.inject({ url: `${teamUrl}/members`, headers: admin });
+    const memberId = members.json().members.find((entry: { role: string }) => entry.role === "MEMBER").userId;
+    const adminId = members.json().members.find((entry: { role: string }) => entry.role === "ADMIN").userId;
+    const promote = await app.inject({
+      method: "PATCH",
+      url: `${teamUrl}/members/${memberId}`,
+      headers: admin,
+      payload: { role: "ADMIN" },
+    });
+    expect(promote.statusCode).toBe(200);
+    const stats = sharp.prototype.stats;
+    let demotionStatus: number | undefined;
+    const decode = vi.spyOn(sharp.prototype, "stats").mockImplementationOnce(async function (this: sharp.Sharp) {
+      const result = await stats.call(this);
+      const demote = await app.inject({
+        method: "PATCH",
+        url: `${teamUrl}/members/${adminId}`,
+        headers: member,
+        payload: { role: "MEMBER" },
+      });
+      demotionStatus = demote.statusCode;
+      return result;
+    });
+    try {
+      const revokedUpload = await upload(admin, "image/png", png);
+      expect(demotionStatus).toBe(200);
+      expect(revokedUpload.statusCode).toBe(403);
+      expect((await readLogo(member)).rawPayload).toEqual(webp);
+    } finally {
+      decode.mockRestore();
+    }
+
+    expect((await remove(member)).statusCode).toBe(204);
+    expect((await readLogo(member)).statusCode).toBe(404);
+    expect((await app.inject({ url: teamUrl, headers: member })).json().team.hasLogo).toBe(false);
   });
 
   it("supports full MVP flow: auth, team, invite, role rules, events, attendance, guests", async () => {

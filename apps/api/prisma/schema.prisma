@@ -51,8 +51,19 @@ model Team {
   invites     InviteLink[]
   series      EventSeries[]
   events      Event[]
+  logo        TeamLogo?
 
   @@map("teams")
+}
+
+model TeamLogo {
+  teamId      String @id @map("team_id")
+  contentType String @map("content_type")
+  image       Bytes
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@map("team_logos")
 }
 
 model Membership {

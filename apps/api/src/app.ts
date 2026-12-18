@@ -6,6 +6,7 @@ import rateLimit from "@fastify/rate-limit";
 import { loadConfig, type AppConfig } from "./env.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerTeamRoutes } from "./routes/teams.js";
+import { registerTeamLogoRoutes } from "./routes/team-logo.js";
 import { registerInviteRoutes } from "./routes/invites.js";
 import { registerEventRoutes } from "./routes/events.js";
 import { registerAttendanceRoutes } from "./routes/attendance.js";
@@ -45,6 +46,7 @@ export async function buildApp(overrides?: Partial<AppConfig>) {
 
   await registerAuthRoutes(app, config);
   await registerTeamRoutes(app, config);
+  await app.register((routes) => registerTeamLogoRoutes(routes, config));
   await registerInviteRoutes(app, config);
   await registerEventRoutes(app, config);
   await registerAttendanceRoutes(app, config);

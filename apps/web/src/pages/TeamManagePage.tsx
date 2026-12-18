@@ -20,6 +20,7 @@ import {
 } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { formatDateTimeShort } from "../lib/format";
+import { TeamLogoSettings } from "../components/TeamLogoSettings";
 
 export function TeamManagePage() {
   const { teamId } = useParams<{ teamId: string }>();
@@ -458,6 +459,8 @@ export function TeamManagePage() {
               {savingTeam ? "Saving..." : "Rename Team"}
             </button>
           </form>
+
+          <TeamLogoSettings key={team.id} teamId={team.id} hasLogo={team.hasLogo ?? false} />
 
           <div className="border-t border-slate-200 pt-4 flex items-center justify-between">
             <div>
