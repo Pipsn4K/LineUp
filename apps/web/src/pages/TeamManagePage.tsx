@@ -120,10 +120,21 @@ export function TeamManagePage() {
     setError(null);
     const nextRole: TeamRole = member.role === "ADMIN" ? "MEMBER" : "ADMIN";
     try {
-      await api.updateMemberRole(teamId, member.userId, nextRole);
+      await api.updateMember(teamId, member.userId, { role: nextRole });
       await loadData();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not change role");
+    }
+  };
+
+  const handleToggleTrainer = async (member: TeamMemberDTO) => {
+    if (!teamId) return;
+    setError(null);
+    try {
+      await api.updateMember(teamId, member.userId, { isTrainer: !member.isTrainer });
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not change Trainer label");
     }
   };
 
@@ -349,11 +360,16 @@ export function TeamManagePage() {
                 key={m.id}
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3"
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-slate-900 text-sm">
                     {m.displayName}
-                    {isSelf && <span className="ml-1.5 text-xs text-slate-400">(you)</span>}
                   </span>
+                  {m.isTrainer && (
+                    <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                      Trainer
+                    </span>
+                  )}
+                  {isSelf && <span className="text-xs text-slate-400">(you)</span>}
                   {m.role === "ADMIN" ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-court-50 border border-court-200 px-2 py-0.5 text-xs font-semibold text-court-700">
                       <Shield className="h-3 w-3" /> Admin
@@ -365,7 +381,16 @@ export function TeamManagePage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTrainer(m)}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      {m.isTrainer ? "Remove Trainer Label" : "Make Trainer"}
+                    </button>
+                  )}
                   {isAdmin && (
                     <button
                       type="button"

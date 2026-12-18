@@ -56,11 +56,12 @@ model Team {
 }
 
 model Membership {
-  id       String   @id @default(cuid())
-  userId   String   @map("user_id")
-  teamId   String   @map("team_id")
-  role     String   @default("MEMBER") // ADMIN | MEMBER
-  joinedAt DateTime @default(now()) @map("joined_at")
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  teamId    String   @map("team_id")
+  role      String   @default("MEMBER") // ADMIN | MEMBER
+  isTrainer Boolean  @default(false) @map("is_trainer")
+  joinedAt  DateTime @default(now()) @map("joined_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
