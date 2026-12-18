@@ -16,6 +16,7 @@ import {
 import { api, ApiError, type EventSummaryDTO, type TeamSummaryDTO } from "../lib/api";
 import { formatEventDateRange } from "../lib/format";
 import { EventBadge } from "../components/EventBadge";
+import { TeamLogo } from "../components/TeamLogo";
 
 export function TeamDashboardPage() {
   const { teamId } = useParams<{ teamId: string }>();
@@ -92,11 +93,16 @@ export function TeamDashboardPage() {
           >
             <ArrowLeft className="h-3.5 w-3.5" /> All Teams
           </Link>
-          <h1 className="text-2xl font-bold text-slate-900">{team.name}</h1>
-          <p className="text-sm text-slate-500">
-            {team.memberCount} {team.memberCount === 1 ? "member" : "members"} ·{" "}
-            {isAdmin ? "Admin" : "Member"}
-          </p>
+          <div className="flex items-center gap-3">
+            {team.hasLogo && <TeamLogo teamId={team.id} className="h-12 w-12" />}
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold text-slate-900">{team.name}</h1>
+              <p className="text-sm text-slate-500">
+                {team.memberCount} {team.memberCount === 1 ? "member" : "members"} ·{" "}
+                {isAdmin ? "Admin" : "Member"}
+              </p>
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

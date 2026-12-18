@@ -34,6 +34,7 @@ export async function registerTeamRoutes(app: FastifyInstance, config: AppConfig
     return reply.code(201).send({
       team: {
         ...result.team,
+        hasLogo: false,
         role: result.membership.role,
         memberCount: 1,
       },
@@ -47,6 +48,7 @@ export async function registerTeamRoutes(app: FastifyInstance, config: AppConfig
         team: {
           include: {
             _count: { select: { memberships: true } },
+            logo: { select: { teamId: true } },
             events: {
               where: {
                 cancelled: false,
@@ -71,6 +73,7 @@ export async function registerTeamRoutes(app: FastifyInstance, config: AppConfig
       id: m.team.id,
       name: m.team.name,
       sport: m.team.sport,
+      hasLogo: m.team.logo !== null,
       createdById: m.team.createdById,
       createdAt: m.team.createdAt,
       role: m.role,
@@ -94,6 +97,7 @@ export async function registerTeamRoutes(app: FastifyInstance, config: AppConfig
         where: { id: teamId },
         include: {
           _count: { select: { memberships: true } },
+          logo: { select: { teamId: true } },
         },
       });
       if (!team) {
@@ -105,6 +109,7 @@ export async function registerTeamRoutes(app: FastifyInstance, config: AppConfig
           id: team.id,
           name: team.name,
           sport: team.sport,
+          hasLogo: team.logo !== null,
           createdById: team.createdById,
           createdAt: team.createdAt,
           role: membership.role,

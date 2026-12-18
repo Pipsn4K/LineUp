@@ -81,10 +81,10 @@ async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise;
 }
 
-export async function apiFetch<T>(
+async function apiRequest(
   path: string,
   options: RequestInit & { skipAuth?: boolean } = {}
-): Promise<T> {
+): Promise<Response> {
   const { skipAuth, headers, ...rest } = options;
   const { accessToken } = getStoredTokens();
 
@@ -127,6 +127,14 @@ export async function apiFetch<T>(
     throw new ApiError(res.status, message);
   }
 
+  return res;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit & { skipAuth?: boolean } = {}
+): Promise<T> {
+  const res = await apiRequest(path, options);
   if (res.status === 204) {
     return undefined as T;
   }
@@ -147,6 +155,7 @@ export interface TeamSummaryDTO {
   sport: string;
   role: TeamRole;
   memberCount: number;
+  hasLogo?: boolean;
   createdAt: string;
   nextEvent?: {
     id: string;
@@ -342,6 +351,16 @@ export const api = {
     }),
   deleteTeam: (teamId: string) =>
     apiFetch<{ ok: boolean }>(`/teams/${teamId}`, { method: "DELETE" }),
+  getTeamLogo: async (teamId: string, signal: AbortSignal) =>
+    (await apiRequest(`/teams/${teamId}/logo`, { signal })).blob(),
+  uploadTeamLogo: (teamId: string, file: File, contentType: string) =>
+    apiFetch<void>(`/teams/${teamId}/logo`, {
+      method: "PUT",
+      headers: { "Content-Type": contentType },
+      body: file,
+    }),
+  removeTeamLogo: (teamId: string) =>
+    apiFetch<void>(`/teams/${teamId}/logo`, { method: "DELETE" }),
 
   getMembers: (teamId: string) =>
     apiFetch<{ members: TeamMemberDTO[] }>(`/teams/${teamId}/members`),
