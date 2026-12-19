@@ -12,7 +12,7 @@ function getInitialLanguage(): Language {
   } catch {
     // ignore storage errors (e.g. SSR or restricted environments)
   }
-  return "de";
+  return "en";
 }
 
 export const translations = {
@@ -62,6 +62,8 @@ export const translations = {
       { value: 0, label: "Sonntag" },
     ],
     badge: {
+      weeklySeries: "Wöchentliche Serie",
+      singleEvent: "Einzeltermin",
       cancelled: "Abgesagt",
     },
     auth: {
@@ -120,6 +122,7 @@ export const translations = {
         "Bitte melde dich an oder erstelle ein Konto, um diesem Team beizutreten.",
     },
     profile: {
+      language: "Sprache",
       title: "Mein Profil",
       displayNameHeading: "Anzeigename",
       nameShownToTeam: "Name, der dem Team angezeigt wird",
@@ -160,7 +163,24 @@ export const translations = {
       no: "Nein",
       detailsAndGuests: "Details & Gäste →",
     },
+    teamLogo: {
+      label: "Teamlogo",
+      currentLogo: "Aktuelles Teamlogo",
+      formats: "PNG, JPG oder WebP bis zu 1 MB und 16 Megapixel.",
+      invalidFormat: "Wähle ein Bild im PNG-, JPG- oder WebP-Format.",
+      invalidSize: "Wähle ein Bild mit einer Dateigröße zwischen 1 Byte und 1 MB.",
+      uploadFailed: "Teamlogo konnte nicht hochgeladen werden.",
+      removeFailed: "Teamlogo konnte nicht entfernt werden.",
+      replace: "Logo ersetzen",
+      upload: "Logo hochladen",
+      remove: "Logo entfernen",
+      saving: "Speichert…",
+    },
     teamManage: {
+      failedChangeTrainer: "Trainer-Rolle konnte nicht geändert werden",
+      trainer: "Trainer",
+      removeTrainer: "Trainer-Rolle entziehen",
+      makeTrainer: "Zum Trainer machen",
       failedToLoad: "Teameinstellungen konnten nicht geladen werden",
       failedCreateInvite: "Einladungslink konnte nicht erstellt werden",
       failedRevokeInvite: "Einladung konnte nicht widerrufen werden",
@@ -209,6 +229,7 @@ export const translations = {
       deleteTeamButton: "Team löschen",
     },
     eventDetail: {
+      editSeries: "Serie bearbeiten",
       failedToLoad: "Termin konnte nicht geladen werden",
       couldNotSaveResponse: "Antwort konnte nicht gespeichert werden",
       couldNotAddGuest: "Gastspieler konnte nicht hinzugefügt werden",
@@ -219,7 +240,6 @@ export const translations = {
       calendarIcs: "Kalender (.ics)",
       restoreEvent: "Termin wiederherstellen",
       cancelEvent: "Termin absagen",
-      weeklySeries: "Wöchentliche Serie",
       tooFewConfirmations: (confirmed: number, min: number | null) =>
         `Zu wenige Zusagen (${confirmed}/${min ?? 0})`,
       rsvpBy: "Rückmeldung bis",
@@ -247,6 +267,33 @@ export const translations = {
       guestNamePlaceholder: "Name des Gastes (z. B. Max)",
       guestNotePlaceholder: "Optionale Notiz (z. B. Zuspieler)",
       addGuest: "Gast hinzufügen",
+    },
+    install: {
+      action: "App installieren",
+      browserHelp: "Öffne das Browsermenü und wähle „App installieren“ oder „Zum Home-Bildschirm“. Auf dem iPhone oder iPad findest du „Zum Home-Bildschirm“ im Teilen-Menü von Safari.",
+      httpsHelp: "Öffne LineUp über HTTPS, um die App zu installieren.",
+    },
+    seriesEdit: {
+      invalidTime: "Die Endzeit muss nach der Startzeit liegen.",
+      invalidWeek: "Wähle für jeden Termin, der in der Serie bleibt, einen Montag aus.",
+      saveFailed: "Die wöchentliche Serie konnte nicht gespeichert werden.",
+      endDate: "Enddatum der Serie (optional)",
+      resolveConflicts: "Terminkonflikte in der Serie lösen",
+      conflictInstructions: "Wähle für jeden Termin den Montag seiner ursprünglichen Serienwoche oder behalte ihn als Einzeltermin. Einzeltermine behalten ihr Datum und die Rückmeldungen und werden aus der Serie gelöst. Setze die Zeitplanänderungen zurück, wenn du nur die Termindetails speichern möchtest.",
+      keepSingle: "Als Einzeltermin behalten",
+      originalWeek: "Ursprüngliche Serienwoche",
+      useSuggestedWeek: "Vorgeschlagene Woche verwenden",
+      resetSchedule: "Zeitplanänderungen zurücksetzen",
+      saveChanges: "Serienänderungen speichern",
+      adminOnly: "Nur Team-Admins können eine wöchentliche Serie bearbeiten.",
+      noSeries: "Dieser Termin gehört zu keiner wöchentlichen Serie.",
+      notFound: "Wöchentliche Serie nicht gefunden.",
+      loadFailed: "Wöchentliche Serie konnte nicht geladen werden.",
+      backToEvent: "Zurück zum Termin",
+      title: "Wöchentliche Serie bearbeiten",
+      subtitle: "Änderungen gelten für alle anstehenden Termine in dieser wöchentlichen Serie.",
+      timeZone: "Zeitzone der Serie:",
+      loading: "Wöchentliche Serie wird geladen",
     },
     eventForm: {
       failedToLoad: "Termin konnte nicht geladen werden",
@@ -327,6 +374,8 @@ export const translations = {
       { value: 0, label: "Sunday" },
     ],
     badge: {
+      weeklySeries: "Weekly Series",
+      singleEvent: "Single Event",
       cancelled: "Cancelled",
     },
     auth: {
@@ -383,6 +432,7 @@ export const translations = {
       loginOrRegisterPrompt: "Please log in or create an account to join this team.",
     },
     profile: {
+      language: "Language",
       title: "My Profile",
       displayNameHeading: "Display Name",
       nameShownToTeam: "Name shown to team",
@@ -423,7 +473,24 @@ export const translations = {
       no: "No",
       detailsAndGuests: "Details & Guests →",
     },
+    teamLogo: {
+      label: "Team logo",
+      currentLogo: "Current team logo",
+      formats: "PNG, JPG, or WebP, up to 1 MB and 16 megapixels.",
+      invalidFormat: "Choose a PNG, JPG, or WebP image.",
+      invalidSize: "Choose a non-empty image no larger than 1 MB.",
+      uploadFailed: "Could not upload the team logo.",
+      removeFailed: "Could not remove the team logo.",
+      replace: "Replace Logo",
+      upload: "Upload Logo",
+      remove: "Remove Logo",
+      saving: "Saving…",
+    },
     teamManage: {
+      failedChangeTrainer: "Could not change Trainer label",
+      trainer: "Trainer",
+      removeTrainer: "Remove Trainer Label",
+      makeTrainer: "Make Trainer",
       failedToLoad: "Failed to load team settings",
       failedCreateInvite: "Failed to create invite link",
       failedRevokeInvite: "Failed to revoke invite",
@@ -471,6 +538,7 @@ export const translations = {
       deleteTeamButton: "Delete Team",
     },
     eventDetail: {
+      editSeries: "Edit Series",
       failedToLoad: "Failed to load event",
       couldNotSaveResponse: "Could not save response",
       couldNotAddGuest: "Could not add guest player",
@@ -481,7 +549,6 @@ export const translations = {
       calendarIcs: "Calendar (.ics)",
       restoreEvent: "Restore Event",
       cancelEvent: "Cancel Event",
-      weeklySeries: "Weekly Series",
       tooFewConfirmations: (confirmed: number, min: number | null) =>
         `Too few confirmations (${confirmed}/${min ?? 0})`,
       rsvpBy: "RSVP by",
@@ -509,6 +576,33 @@ export const translations = {
       guestNamePlaceholder: "Guest name (e.g. Max)",
       guestNotePlaceholder: "Optional note (e.g. setter)",
       addGuest: "Add Guest",
+    },
+    install: {
+      action: "Install app",
+      browserHelp: "Look for Install app or Add to Home Screen in your browser menu. On iPhone or iPad, use Share in Safari, then Add to Home Screen.",
+      httpsHelp: "Open LineUp over HTTPS to install it.",
+    },
+    seriesEdit: {
+      invalidTime: "End time must be after start time.",
+      invalidWeek: "Choose a Monday for each event that will stay in the series.",
+      saveFailed: "Could not save weekly series.",
+      endDate: "Series End Date (optional)",
+      resolveConflicts: "Resolve Series Schedule Conflicts",
+      conflictInstructions: "Choose the Monday of each event's original series week or keep it as a single event. Single events keep their current date and responses and leave the series. To save only event details, revert the schedule changes.",
+      keepSingle: "Keep as a single event",
+      originalWeek: "Original series week",
+      useSuggestedWeek: "Use suggested week",
+      resetSchedule: "Revert Schedule Changes",
+      saveChanges: "Save Series Changes",
+      adminOnly: "Only team admins can edit a weekly series.",
+      noSeries: "This event does not belong to a weekly series.",
+      notFound: "Weekly series not found.",
+      loadFailed: "Failed to load weekly series.",
+      backToEvent: "Back to Event",
+      title: "Edit Weekly Series",
+      subtitle: "Changes apply to all upcoming events in this weekly series.",
+      timeZone: "Series time zone:",
+      loading: "Loading weekly series",
     },
     eventForm: {
       failedToLoad: "Failed to load event",
@@ -554,9 +648,9 @@ interface LanguageContextValue {
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
-  language: "de",
+  language: "en",
   setLanguage: () => {},
-  t: translations.de,
+  t: translations.en,
 });
 
 export function LanguageProvider({

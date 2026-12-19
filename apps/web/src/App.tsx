@@ -11,6 +11,7 @@ import { EventFormPage } from "./pages/EventFormPage";
 import { SeriesEditPage } from "./pages/SeriesEditPage";
 import { TeamManagePage } from "./pages/TeamManagePage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { LanguageProvider } from "./i18n/translations";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -138,11 +139,13 @@ export function App() {
   const basename = useHash ? undefined : import.meta.env.BASE_URL;
 
   return (
-    <AuthProvider>
-      <Router basename={basename}>
-        <AppRoutes />
-      </Router>
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <Router basename={basename}>
+          <AppRoutes />
+        </Router>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }
 

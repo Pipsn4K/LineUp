@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import type { UpdateSeriesInput } from "@teamplaner/shared";
 import { api, ApiError, type EventSeriesDTO, type SeriesOccurrenceConflict } from "../lib/api";
-import { EVENT_TYPE_LABELS, WEEKDAYS } from "../lib/format";
+import { useTranslation } from "../i18n/translations";
 
 type SeriesDetails = Pick<EventSeriesDTO, "title" | "type" | "location" | "description" | "minParticipants">;
 type SeriesSchedule = Pick<EventSeriesDTO, "weekday" | "startTime" | "endTime" | "validUntil">;
@@ -40,6 +40,7 @@ function getSeriesPatch(details: SeriesDetails, schedule: SeriesSchedule, series
 }
 
 function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPath: string }) {
+  const { language, t } = useTranslation();
   const navigate = useNavigate();
   const [details, setDetails] = useState<SeriesDetails>(series);
   const [schedule, setSchedule] = useState(() => getSeriesSchedule(series));
@@ -57,14 +58,14 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
     e.preventDefault();
     if (saving || !hasChanges) return;
     if (scheduleChanged && schedule.endTime <= schedule.startTime) {
-      setError("End time must be after start time.");
+      setError(t.seriesEdit.invalidTime);
       return;
     }
     const invalidWeek = unresolvedConflicts && conflicts.some(({ id }) =>
       occurrenceWeeks[id] !== null && new Date(`${occurrenceWeeks[id]}T00:00:00Z`).getUTCDay() !== 1
     );
     if (invalidWeek) {
-      setError("Choose a Monday for each event that will stay in the series.");
+      setError(t.seriesEdit.invalidWeek);
       return;
     }
 
@@ -74,7 +75,7 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
       await api.updateSeries(series.id, unresolvedConflicts ? { ...patch, occurrenceWeeks } : patch);
       navigate(`/teams/${series.teamId}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save weekly series.");
+      setError(err instanceof ApiError ? err.message : t.seriesEdit.saveFailed);
       if (err instanceof ApiError && err.status === 409 && err.conflicts?.length) {
         const reportedConflicts = err.conflicts;
         setConflicts((previous) => [...new Map(
@@ -103,19 +104,19 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
       <fieldset disabled={saving} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={labelClass}>
-            <span>Event Type</span>
+            <span>{t.eventForm.eventType}</span>
             <select
               className={inputClass}
               value={details.type}
               onChange={(e) => setDetails({ ...details, type: e.target.value as SeriesDetails["type"] })}
             >
-              {Object.entries(EVENT_TYPE_LABELS).map(([type, label]) => (
+              {Object.entries(t.eventTypes).map(([type, label]) => (
                 <option key={type} value={type}>{label}</option>
               ))}
             </select>
           </label>
           <label className={labelClass}>
-            <span>Min. Participants (optional)</span>
+            <span>{t.eventForm.minParticipants}</span>
             <input
               className={inputClass}
               type="number"
@@ -128,7 +129,7 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
         </div>
 
         <label className={`block ${labelClass}`}>
-          <span>Title</span>
+          <span>{t.eventForm.title}</span>
           <input
             className={inputClass}
             required
@@ -141,19 +142,19 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
 
         <div className="grid gap-4 sm:grid-cols-3">
           <label className={labelClass}>
-            <span>Weekday</span>
+            <span>{t.eventForm.weekday}</span>
             <select
               className={inputClass}
               value={schedule.weekday}
               onChange={(e) => setSchedule({ ...schedule, weekday: Number(e.target.value) })}
             >
-              {WEEKDAYS.map(({ value, label }) => (
+              {t.weekdays.map(({ value, label }) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>
           </label>
           <label className={labelClass}>
-            <span>Start Time</span>
+            <span>{t.eventForm.startTime}</span>
             <input
               className={inputClass}
               type="time"
@@ -163,7 +164,7 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
             />
           </label>
           <label className={labelClass}>
-            <span>End Time</span>
+            <span>{t.eventForm.endTime}</span>
             <input
               className={inputClass}
               type="time"
@@ -175,7 +176,7 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
         </div>
 
         <label className={`block ${labelClass}`}>
-          <span>Series End Date (optional)</span>
+          <span>{t.seriesEdit.endDate}</span>
           <input
             className={inputClass}
             type="date"
@@ -186,7 +187,7 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
         </label>
 
         <label className={`block ${labelClass}`}>
-          <span>Location / Venue (optional)</span>
+          <span>{t.eventForm.location}</span>
           <input
             className={inputClass}
             maxLength={160}
@@ -196,7 +197,7 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
         </label>
 
         <label className={`block ${labelClass}`}>
-          <span>Description / Notes (optional)</span>
+          <span>{t.eventForm.description}</span>
           <textarea
             className={inputClass}
             rows={3}
@@ -208,16 +209,14 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
 
         {unresolvedConflicts && (
           <section aria-labelledby="occurrence-conflicts" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <h2 id="occurrence-conflicts" className="font-semibold text-slate-900">Resolve Series Schedule Conflicts</h2>
+            <h2 id="occurrence-conflicts" className="font-semibold text-slate-900">{t.seriesEdit.resolveConflicts}</h2>
             <p className="text-sm text-slate-700">
-              Choose the Monday of each event's original series week or keep it as a single event.
-              Single events keep their current date and responses and leave the series.
-              To save only event details, revert the schedule changes.
+              {t.seriesEdit.conflictInstructions}
             </p>
             {conflicts.map(({ id, title, startsAt, suggestedWeek }) => (
               <fieldset key={id} className="space-y-2 border-t border-amber-200 pt-2">
                 <legend className="text-sm font-semibold text-slate-800">
-                  {title} · {new Date(startsAt).toLocaleString("en-GB", {
+                  {title} · {new Date(startsAt).toLocaleString(language === "de" ? "de-DE" : "en-GB", {
                     dateStyle: "medium",
                     timeStyle: "short",
                     timeZone: series.timezone,
@@ -229,12 +228,12 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
                     checked={occurrenceWeeks[id] === null}
                     onChange={(e) => setOccurrenceWeeks({ ...occurrenceWeeks, [id]: e.target.checked ? null : "" })}
                   />
-                  Keep as a single event
+                  {t.seriesEdit.keepSingle}
                 </label>
                 {occurrenceWeeks[id] !== null && (
                   <div className="space-y-1">
                     <label className={`block ${labelClass}`}>
-                      <span>Original series week</span>
+                      <span>{t.seriesEdit.originalWeek}</span>
                       <input
                         className={inputClass}
                         type="date"
@@ -249,7 +248,7 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
                         type="button"
                         onClick={() => setOccurrenceWeeks({ ...occurrenceWeeks, [id]: suggestedWeek })}
                       >
-                        Use suggested week ({suggestedWeek})
+                        {t.seriesEdit.useSuggestedWeek} ({suggestedWeek})
                       </button>
                     )}
                   </div>
@@ -257,20 +256,20 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
               </fieldset>
             ))}
             <button type="button" className={secondaryButtonClass} onClick={resetSchedule}>
-              Revert Schedule Changes
+              {t.seriesEdit.resetSchedule}
             </button>
           </section>
         )}
       </fieldset>
 
       <div className="flex justify-end gap-2 pt-2">
-        <Link to={eventPath} className={secondaryButtonClass}>Cancel</Link>
+        <Link to={eventPath} className={secondaryButtonClass}>{t.common.cancel}</Link>
         <button
           type="submit"
           disabled={saving || !hasChanges}
           className="rounded-xl bg-court-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-court-700 disabled:opacity-60"
         >
-          {saving ? "Saving..." : "Save Series Changes"}
+          {saving ? t.common.saving : t.seriesEdit.saveChanges}
         </button>
       </div>
     </form>
@@ -278,6 +277,7 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
 }
 
 function SeriesEdit({ eventId }: { eventId: string }) {
+  const { t } = useTranslation();
   const [series, setSeries] = useState<EventSeriesDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const eventPath = `/events/${eventId}`;
@@ -289,11 +289,11 @@ function SeriesEdit({ eventId }: { eventId: string }) {
         const { event, myRole } = await api.getEvent(eventId);
         if (!active) return;
         if (myRole !== "ADMIN") {
-          setError("Only team admins can edit a weekly series.");
+          setError(t.seriesEdit.adminOnly);
           return;
         }
         if (!event.seriesId) {
-          setError("This event does not belong to a weekly series.");
+          setError(t.seriesEdit.noSeries);
           return;
         }
         const { series: teamSeries } = await api.getTeamSeries(event.teamId);
@@ -302,15 +302,15 @@ function SeriesEdit({ eventId }: { eventId: string }) {
         if (template) {
           setSeries(template);
         } else {
-          setError("Weekly series not found.");
+          setError(t.seriesEdit.notFound);
         }
       } catch (err) {
-        if (active) setError(err instanceof ApiError ? err.message : "Failed to load weekly series.");
+        if (active) setError(err instanceof ApiError ? err.message : t.seriesEdit.loadFailed);
       }
     }
     void loadSeries();
     return () => { active = false; };
-  }, [eventId]);
+  }, [eventId, t.seriesEdit]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -319,17 +319,17 @@ function SeriesEdit({ eventId }: { eventId: string }) {
         className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back to Event
+        {t.seriesEdit.backToEvent}
       </Link>
       <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Edit Weekly Series</h1>
-          <p className="text-sm text-slate-500">Changes apply to all upcoming events in this weekly series.</p>
-          {series && <p className="text-sm text-slate-500">Series time zone: {series.timezone}</p>}
+          <h1 className="text-xl font-bold text-slate-900">{t.seriesEdit.title}</h1>
+          <p className="text-sm text-slate-500">{t.seriesEdit.subtitle}</p>
+          {series && <p className="text-sm text-slate-500">{t.seriesEdit.timeZone} {series.timezone}</p>}
         </div>
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
         {series && <SeriesEditForm series={series} eventPath={eventPath} />}
-        {!series && !error && <div role="status" aria-label="Loading weekly series" className="h-64 animate-pulse rounded-2xl bg-slate-200/70" />}
+        {!series && !error && <div role="status" aria-label={t.seriesEdit.loading} className="h-64 animate-pulse rounded-2xl bg-slate-200/70" />}
       </div>
     </div>
   );

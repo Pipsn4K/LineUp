@@ -3,8 +3,10 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, Users, XCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api, ApiError, type InvitePreviewDTO } from "../lib/api";
+import { useTranslation } from "../i18n/translations";
 
 export function JoinPage() {
+  const { t } = useTranslation();
   const { token } = useParams<{ token: string }>();
   const { user, loading: authLoading } = useAuth();
   const { key: locationKey, state } = useLocation();
@@ -33,7 +35,7 @@ export function JoinPage() {
       .catch((err) => {
         if (!active) return;
         setPreview(null);
-        setError(err instanceof ApiError ? err.message : "Invite link not found");
+        setError(err instanceof ApiError ? err.message : t.join.inviteNotFound);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -41,7 +43,7 @@ export function JoinPage() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, t.join.inviteNotFound]);
 
   const userId = user?.id;
   const canJoin = !authLoading && preview?.token === token && preview?.valid;
@@ -62,7 +64,7 @@ export function JoinPage() {
       (err) => {
         if (!active) return;
         joinRequest.current = null;
-        setError(err instanceof ApiError ? err.message : "Could not join team");
+        setError(err instanceof ApiError ? err.message : t.join.couldNotJoin);
         setRequestedLocation(null);
         if (autoJoin) navigate(`/join/${token}`, { replace: true });
       }
@@ -70,7 +72,7 @@ export function JoinPage() {
     return () => {
       active = false;
     };
-  }, [autoJoin, canJoin, joining, locationKey, navigate, token, userId]);
+  }, [autoJoin, canJoin, joining, locationKey, navigate, token, userId, t.join.couldNotJoin]);
 
   if (loading || authLoading) {
     return (
@@ -88,13 +90,13 @@ export function JoinPage() {
         {!preview ? (
           <>
             <XCircle className="mx-auto h-12 w-12 text-rose-500" />
-            <h1 className="mt-4 text-xl font-bold text-slate-900">Invite not available</h1>
-            <p className="mt-2 text-sm text-slate-600">{error ?? "This link is invalid."}</p>
+            <h1 className="mt-4 text-xl font-bold text-slate-900">{t.join.inviteNotAvailable}</h1>
+            <p className="mt-2 text-sm text-slate-600">{error ?? t.join.invalidLinkFallback}</p>
             <Link
               to="/teams"
               className="mt-6 inline-block rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white"
             >
-              Go to My Teams
+              {t.join.goToMyTeams}
             </Link>
           </>
         ) : !preview.valid ? (
@@ -102,13 +104,13 @@ export function JoinPage() {
             <XCircle className="mx-auto h-12 w-12 text-rose-500" />
             <h1 className="mt-4 text-xl font-bold text-slate-900">{preview.teamName}</h1>
             <p className="mt-2 text-sm text-rose-600">
-              {preview.reason ?? "This invite link is no longer valid."}
+              {preview.reason ?? t.join.noLongerValidFallback}
             </p>
             <Link
               to="/teams"
               className="mt-6 inline-block rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white"
             >
-              Go to My Teams
+              {t.join.goToMyTeams}
             </Link>
           </>
         ) : (
@@ -117,12 +119,11 @@ export function JoinPage() {
               <Users className="h-7 w-7" />
             </div>
             <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-court-600">
-              Team Invitation · {preview.sport}
+              {t.join.teamInvitation} · {preview.sport}
             </p>
             <h1 className="mt-1 text-2xl font-bold text-slate-900">{preview.teamName}</h1>
             <p className="mt-2 text-sm text-slate-500">
-              {preview.memberCount} {preview.memberCount === 1 ? "member" : "members"} currently in
-              this team
+              {t.join.membersCurrently(preview.memberCount)}
             </p>
 
             {error && (
@@ -134,7 +135,7 @@ export function JoinPage() {
             {user ? (
               <div className="mt-6 space-y-3">
                 <p className="text-xs text-slate-500">
-                  Signed in as <strong>{user.displayName}</strong>
+                  {t.join.signedInAs} <strong>{user.displayName}</strong>
                 </p>
                 <button
                   type="button"
@@ -143,26 +144,26 @@ export function JoinPage() {
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-court-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-court-700 disabled:opacity-60"
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  {joining ? "Joining..." : `Join ${preview.teamName}`}
+                  {joining ? t.join.joining : t.join.joinTeam(preview.teamName)}
                 </button>
               </div>
             ) : (
               <div className="mt-6 space-y-3">
                 <p className="text-sm text-slate-600">
-                  Please log in or create an account to join this team.
+                  {t.join.loginOrRegisterPrompt}
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <Link
                     to={`/login?redirect=${redirectParam}`}
                     className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                   >
-                    Log in
+                    {t.common.logIn}
                   </Link>
                   <Link
                     to={`/register?redirect=${redirectParam}`}
                     className="rounded-xl bg-court-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-court-700"
                   >
-                    Sign up
+                    {t.common.signUp}
                   </Link>
                 </div>
               </div>
