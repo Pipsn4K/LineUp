@@ -32,25 +32,22 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
         id: pages
       - run: npm ci
       - run: npm run build --workspace=@teamplaner/shared
       - name: Build frontend
         env:
           VITE_APP_BASE: ${{ steps.pages.outputs.base_path }}/
-          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://hp-homeserver.tail581416.ts.net' }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_USE_HASH_ROUTER: "true"
         run: |
           VITE_API_URL=$(node --input-type=module <<'JS'
-          const apiUrl = URL.parse(process.env.VITE_API_URL);
-          if (apiUrl?.hostname === "homeassistant.tail581416.ts.net") {
-            apiUrl.hostname = "hp-homeserver.tail581416.ts.net";
-          }
+          const apiUrl = URL.parse(process.env.VITE_API_URL ?? "");
           if (apiUrl?.protocol !== "https:" || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash) {
             console.error("Set the repository Actions variable VITE_API_URL to the public HTTPS API base URL.");
             process.exit(1);
@@ -60,7 +57,7 @@ jobs:
           )
           export VITE_API_URL
           npm run build --workspace=@teamplaner/web
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: apps/web/dist
 
@@ -88,6 +85,6 @@ jobs:
             echo "Skipping an outdated deployment."
             echo "current=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
         id: deployment
         if: steps.revision.outputs.current == 'true'

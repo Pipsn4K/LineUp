@@ -1,4 +1,4 @@
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 
 COPY package.json ./
@@ -14,7 +14,7 @@ COPY apps/web ./apps/web
 RUN npm run build --workspace=@teamplaner/shared
 RUN npm run build --workspace=@teamplaner/web
 
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 80
