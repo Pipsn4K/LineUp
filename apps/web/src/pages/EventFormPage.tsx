@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { EventType } from "@teamplaner/shared";
 import { ArrowLeft } from "lucide-react";
+import { EventDateTimeField } from "../components/EventDateTimeField";
 import { api, ApiError } from "../lib/api";
 import { localInputToIso, toLocalInputValue } from "../lib/format";
 import { useTranslation } from "../i18n/translations";
@@ -16,16 +17,15 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
-  const [minParticipants, setMinParticipants] = useState("6");
+  const [minParticipants, setMinParticipants] = useState("");
 
   // One-off fields
-  const defaultStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  defaultStart.setHours(19, 30, 0, 0);
-  const defaultEnd = new Date(defaultStart.getTime() + 2 * 60 * 60 * 1000);
-
-  const [startsAt, setStartsAt] = useState(() => toLocalInputValue(defaultStart.toISOString()));
-  const [endsAt, setEndsAt] = useState(() => toLocalInputValue(defaultEnd.toISOString()));
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
   const [responseDeadline, setResponseDeadline] = useState("");
+  const initialDependentDateTime = mode === "create" && startsAt.split("T").every(Boolean)
+    ? startsAt
+    : undefined;
 
   // Weekly series fields
   const [weekday, setWeekday] = useState(2); // Tuesday
@@ -193,16 +193,16 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor="minParticipants" className="block text-sm font-medium text-slate-700 mb-1">
                 {t.eventForm.minParticipants}
               </label>
               <input
+                id="minParticipants"
                 type="number"
                 min={1}
                 max={100}
                 value={minParticipants}
                 onChange={(e) => setMinParticipants(e.target.value)}
-                placeholder={t.eventForm.minParticipantsPlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
               />
             </div>
@@ -292,39 +292,27 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
           ) : (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.starts}</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={startsAt}
-                    onChange={(e) => setStartsAt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.ends}</label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={endsAt}
-                    onChange={(e) => setEndsAt(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  {t.eventForm.responseDeadline}
-                </label>
-                <input
-                  type="datetime-local"
-                  value={responseDeadline}
-                  onChange={(e) => setResponseDeadline(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
+                <EventDateTimeField
+                  label={t.eventForm.starts}
+                  required
+                  value={startsAt}
+                  onChange={setStartsAt}
+                />
+                <EventDateTimeField
+                  label={t.eventForm.ends}
+                  required
+                  value={endsAt}
+                  onChange={setEndsAt}
+                  initialValue={initialDependentDateTime}
                 />
               </div>
+
+              <EventDateTimeField
+                label={t.eventForm.responseDeadline}
+                value={responseDeadline}
+                onChange={setResponseDeadline}
+                initialValue={initialDependentDateTime}
+              />
             </>
           )}
 
