@@ -75,8 +75,9 @@ All seeded accounts use password `volleyball123`:
 
 ## GitHub Actions
 
-CI runs the workspace checks, builds both Docker images, and verifies the API
-container's health endpoint and CORS response. The Ubuntu deployment service
+CI checks tracked files for private network addresses, local configuration, and
+common credential formats. It runs the workspace checks, builds both Docker
+images, and verifies the API container's health endpoint and CORS response. The Ubuntu deployment service
 uses the successful push CI result for the exact commit on `main`.
 
 Pull requests also run Dependency Review and CodeQL. CodeQL runs weekly as
@@ -85,24 +86,28 @@ graph in the repository's [security settings](https://github.com/Pipsn4K/LineUp/
 to use Dependency Review with the built-in GitHub token. Configure branch
 protection to require the desired checks before merging.
 
+Keep real deployment settings and credentials in ignored local environment files
+or the deployment environment. Use documentation ranges and reserved example
+domains in committed examples. Run `git ls-files -z | node scripts/check-repository-privacy.mjs`
+before opening a pull request. Confirmed exposed credentials should be rotated.
+
 ## Split Hosting (GitHub Pages + Self-Hosted API)
 
 1. Host the API and its database separately. Expose the API over HTTPS and set
    `CORS_ORIGIN=https://pipsn4k.github.io` on the API (no `/LineUp/` path).
-2. The Pages workflow defaults to the Ubuntu server's Tailscale Funnel URL. To use
-   a different API, set the repository variable `VITE_API_URL` under
+2. Before deploying Pages, set the repository variable `VITE_API_URL` under
    **Settings → Secrets and variables → Actions → Variables** to its public
    HTTPS base URL, including any API path prefix. The URL is bundled into the
    frontend. Keep database and JWT settings on the API host; the workflow does
-   not use the local `.env`.
+   not use the local `.env`. Use a public hostname intended for clients. The
+   Pages build requires this setting, including for existing deployments that
+   previously relied on the default or used a retired hostname.
 3. In **Settings → Pages**, set **Build and deployment → Source** to
    **GitHub Actions**. Merge the workflow into `main` to publish at
    <https://pipsn4k.github.io/LineUp/>.
 
 After CI succeeds for a push to `main` (including a merge), the Pages
 workflow builds and deploys that commit. Outdated deployments are skipped.
-The Pages build also maps the former Home Assistant Funnel hostname to the
-Ubuntu hostname if the repository variable still contains the old address.
 After changing the API URL, run **Deploy frontend to GitHub Pages** from the
 **Actions** tab on `main` to rebuild without another merge. The workflow uses
 the Pages base path and hash routing so invite links and refreshed routes work

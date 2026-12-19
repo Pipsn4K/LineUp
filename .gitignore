@@ -10,3 +10,14 @@ coverage/
 .DS_Store
 playwright-report/
 test-results/
+.env.*
+!.env.example
+.aws/
+*.db-*
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.pem
+*.key
+*.p12
+*.pfx

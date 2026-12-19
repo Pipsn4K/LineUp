@@ -43,14 +43,11 @@ jobs:
       - name: Build frontend
         env:
           VITE_APP_BASE: ${{ steps.pages.outputs.base_path }}/
-          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://hp-homeserver.tail581416.ts.net' }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_USE_HASH_ROUTER: "true"
         run: |
           VITE_API_URL=$(node --input-type=module <<'JS'
-          const apiUrl = URL.parse(process.env.VITE_API_URL);
-          if (apiUrl?.hostname === "homeassistant.tail581416.ts.net") {
-            apiUrl.hostname = "hp-homeserver.tail581416.ts.net";
-          }
+          const apiUrl = URL.parse(process.env.VITE_API_URL ?? "");
           if (apiUrl?.protocol !== "https:" || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash) {
             console.error("Set the repository Actions variable VITE_API_URL to the public HTTPS API base URL.");
             process.exit(1);
