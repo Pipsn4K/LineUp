@@ -17,8 +17,10 @@ import { api, ApiError, type EventSummaryDTO, type TeamSummaryDTO } from "../lib
 import { formatEventDateRange } from "../lib/format";
 import { EventBadge } from "../components/EventBadge";
 import { TeamLogo } from "../components/TeamLogo";
+import { useTranslation } from "../i18n/translations";
 
 export function TeamDashboardPage() {
+  const { language, t } = useTranslation();
   const { teamId } = useParams<{ teamId: string }>();
   const [team, setTeam] = useState<TeamSummaryDTO | null>(null);
   const [events, setEvents] = useState<EventSummaryDTO[]>([]);
@@ -38,11 +40,11 @@ export function TeamDashboardPage() {
       setTeam(teamRes.team);
       setEvents(eventsRes.events);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load team dashboard");
+      setError(err instanceof ApiError ? err.message : t.teamDashboard.failedToLoad);
     } finally {
       setLoading(false);
     }
-  }, [teamId, includePast]);
+  }, [teamId, includePast, t.teamDashboard.failedToLoad]);
 
   useEffect(() => {
     void loadData();
@@ -58,7 +60,7 @@ export function TeamDashboardPage() {
       });
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update response");
+      setError(err instanceof ApiError ? err.message : t.teamDashboard.couldNotUpdateResponse);
     } finally {
       setUpdatingEventId(null);
     }
@@ -76,7 +78,7 @@ export function TeamDashboardPage() {
   if (!team) {
     return (
       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
-        {error ?? "Team not found"}
+        {error ?? t.teamDashboard.teamNotFound}
       </div>
     );
   }
@@ -91,15 +93,15 @@ export function TeamDashboardPage() {
             to="/teams"
             className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 mb-1"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> All Teams
+            <ArrowLeft className="h-3.5 w-3.5" /> {t.teamDashboard.allTeams}
           </Link>
           <div className="flex items-center gap-3">
             {team.hasLogo && <TeamLogo teamId={team.id} className="h-12 w-12" />}
             <div className="min-w-0">
               <h1 className="text-2xl font-bold text-slate-900">{team.name}</h1>
               <p className="text-sm text-slate-500">
-                {team.memberCount} {team.memberCount === 1 ? "member" : "members"} ·{" "}
-                {isAdmin ? "Admin" : "Member"}
+                {team.memberCount} {team.memberCount === 1 ? t.common.memberSingular : t.common.memberPlural} ·{" "}
+                {isAdmin ? t.common.admin : t.common.member}
               </p>
             </div>
           </div>
@@ -111,7 +113,7 @@ export function TeamDashboardPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <Settings className="h-4 w-4" />
-            {isAdmin ? "Manage & Invites" : "Members"}
+            {isAdmin ? t.teamDashboard.manageAndInvites : t.teamDashboard.members}
           </Link>
           {isAdmin && (
             <Link
@@ -119,7 +121,7 @@ export function TeamDashboardPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-court-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-court-700"
             >
               <Plus className="h-4 w-4" />
-              New Event / Training
+              {t.teamDashboard.newEvent}
             </Link>
           )}
         </div>
@@ -140,7 +142,7 @@ export function TeamDashboardPage() {
               !includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
             }`}
           >
-            Upcoming
+            {t.teamDashboard.upcoming}
           </button>
           <button
             type="button"
@@ -149,28 +151,28 @@ export function TeamDashboardPage() {
               includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
             }`}
           >
-            All Events
+            {t.teamDashboard.allEvents}
           </button>
         </div>
         <span className="text-xs text-slate-500">
-          {events.length} {events.length === 1 ? "event" : "events"}
+          {events.length} {events.length === 1 ? t.common.eventSingular : t.common.eventPlural}
         </span>
       </div>
 
       {events.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <Calendar className="mx-auto h-10 w-10 text-slate-400" />
-          <h2 className="mt-3 text-base font-semibold text-slate-900">No upcoming events</h2>
+          <h2 className="mt-3 text-base font-semibold text-slate-900">{t.teamDashboard.noUpcomingTitle}</h2>
           <p className="mt-1 text-sm text-slate-500">
             {isAdmin
-              ? "Schedule a weekly training series or add a match/cup game."
-              : "Your team admin hasn't scheduled any upcoming events yet."}
+              ? t.teamDashboard.noUpcomingAdmin
+              : t.teamDashboard.noUpcomingMember}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {events.map((ev) => {
-            const { dateLabel, timeLabel } = formatEventDateRange(ev.startsAt, ev.endsAt);
+            const { dateLabel, timeLabel } = formatEventDateRange(ev.startsAt, ev.endsAt, language);
             const myStatus = ev.myAttendance?.status;
             const deadlinePassed =
               ev.responseDeadline !== null && new Date() > new Date(ev.responseDeadline);
@@ -190,7 +192,7 @@ export function TeamDashboardPage() {
                       {ev.belowMinParticipants && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-800">
                           <AlertTriangle className="h-3 w-3" />
-                          Too few ({ev.counts.totalConfirmed}/{ev.minParticipants})
+                          {t.teamDashboard.tooFew(ev.counts.totalConfirmed, ev.minParticipants)}
                         </span>
                       )}
                     </div>
@@ -214,21 +216,21 @@ export function TeamDashboardPage() {
 
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium">
                       <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-700">
-                        {ev.counts.yes} Going
+                        {t.teamDashboard.goingCount(ev.counts.yes)}
                       </span>
                       <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-amber-700">
-                        {ev.counts.maybe} Maybe
+                        {t.teamDashboard.maybeCount(ev.counts.maybe)}
                       </span>
                       <span className="rounded-lg bg-rose-50 px-2.5 py-1 text-rose-700">
-                        {ev.counts.no} Declined
+                        {t.teamDashboard.declinedCount(ev.counts.no)}
                       </span>
                       <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-600">
-                        {ev.counts.open} Open
+                        {t.teamDashboard.openCount(ev.counts.open)}
                       </span>
                       {ev.counts.guests > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-indigo-700">
                           <UserPlus className="h-3 w-3" />
-                          {ev.counts.guests} {ev.counts.guests === 1 ? "Guest" : "Guests"}
+                          {ev.counts.guests} {ev.counts.guests === 1 ? t.common.guestSingular : t.common.guestPlural}
                         </span>
                       )}
                     </div>
@@ -240,7 +242,7 @@ export function TeamDashboardPage() {
                         type="button"
                         disabled={disabled}
                         onClick={() => handleQuickAttendance(ev, "YES")}
-                        aria-label="Accept event"
+                        aria-label={t.teamDashboard.acceptAria}
                         className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
                           myStatus === "YES"
                             ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
@@ -248,14 +250,14 @@ export function TeamDashboardPage() {
                         }`}
                       >
                         <Check className="h-4 w-4" />
-                        <span>Yes</span>
+                        <span>{t.teamDashboard.yes}</span>
                       </button>
 
                       <button
                         type="button"
                         disabled={disabled}
                         onClick={() => handleQuickAttendance(ev, "MAYBE")}
-                        aria-label="Maybe event"
+                        aria-label={t.teamDashboard.maybeAria}
                         className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
                           myStatus === "MAYBE"
                             ? "border-amber-500 bg-amber-500 text-white shadow-sm"
@@ -263,14 +265,14 @@ export function TeamDashboardPage() {
                         }`}
                       >
                         <HelpCircle className="h-4 w-4" />
-                        <span>Maybe</span>
+                        <span>{t.teamDashboard.maybe}</span>
                       </button>
 
                       <button
                         type="button"
                         disabled={disabled}
                         onClick={() => handleQuickAttendance(ev, "NO")}
-                        aria-label="Decline event"
+                        aria-label={t.teamDashboard.declineAria}
                         className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
                           myStatus === "NO"
                             ? "border-rose-600 bg-rose-600 text-white shadow-sm"
@@ -278,7 +280,7 @@ export function TeamDashboardPage() {
                         }`}
                       >
                         <X className="h-4 w-4" />
-                        <span>No</span>
+                        <span>{t.teamDashboard.no}</span>
                       </button>
                     </div>
 
@@ -286,7 +288,7 @@ export function TeamDashboardPage() {
                       to={`/events/${ev.id}`}
                       className="inline-flex items-center justify-center rounded-xl px-3 py-1.5 text-xs font-semibold text-court-600 hover:bg-court-50"
                     >
-                      Details &amp; Guests →
+                      {t.teamDashboard.detailsAndGuests}
                     </Link>
                   </div>
                 </div>

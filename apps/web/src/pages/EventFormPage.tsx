@@ -3,9 +3,11 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type { EventType } from "@teamplaner/shared";
 import { ArrowLeft } from "lucide-react";
 import { api, ApiError } from "../lib/api";
-import { EVENT_TYPE_LABELS, localInputToIso, toLocalInputValue, WEEKDAYS } from "../lib/format";
+import { localInputToIso, toLocalInputValue } from "../lib/format";
+import { useTranslation } from "../i18n/translations";
 
 export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
+  const { t } = useTranslation();
   const { teamId, eventId } = useParams<{ teamId?: string; eventId?: string }>();
   const navigate = useNavigate();
 
@@ -54,9 +56,9 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
         setEndsAt(toLocalInputValue(ev.endsAt));
         setResponseDeadline(ev.responseDeadline ? toLocalInputValue(ev.responseDeadline) : "");
       })
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Failed to load event"))
+      .catch((err) => setError(err instanceof ApiError ? err.message : t.eventForm.failedToLoad))
       .finally(() => setLoading(false));
-  }, [mode, eventId]);
+  }, [mode, eventId, t.eventForm.failedToLoad]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,7 +111,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
         }
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save event");
+      setError(err instanceof ApiError ? err.message : t.eventForm.couldNotSave);
     } finally {
       setSaving(false);
     }
@@ -126,18 +128,18 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
         className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back
+        {t.common.back}
       </Link>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            {mode === "edit" ? "Edit Event" : "Create Event or Weekly Training"}
+            {mode === "edit" ? t.eventForm.editEventTitle : t.eventForm.createEventTitle}
           </h1>
           <p className="text-sm text-slate-500">
             {mode === "edit"
-              ? "Update this event's details."
-              : "Schedule a one-off match/cup game or a recurring weekly training."}
+              ? t.eventForm.editEventSubtitle
+              : t.eventForm.createEventSubtitle}
           </p>
         </div>
 
@@ -150,7 +152,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                 !isSeries ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
               }`}
             >
-              One-off Event
+              {t.eventForm.oneOffEvent}
             </button>
             <button
               type="button"
@@ -162,7 +164,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                 isSeries ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
               }`}
             >
-              Weekly Training Series
+              {t.eventForm.weeklySeries}
             </button>
           </div>
         )}
@@ -176,15 +178,15 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Event Type</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.eventType}</label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as EventType)}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
               >
-                {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).map((t) => (
-                  <option key={t} value={t}>
-                    {EVENT_TYPE_LABELS[t]}
+                {(Object.keys(t.eventTypes) as EventType[]).map((eventType) => (
+                  <option key={eventType} value={eventType}>
+                    {t.eventTypes[eventType]}
                   </option>
                 ))}
               </select>
@@ -192,7 +194,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Min. Participants (optional)
+                {t.eventForm.minParticipants}
               </label>
               <input
                 type="number"
@@ -200,14 +202,14 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                 max={100}
                 value={minParticipants}
                 onChange={(e) => setMinParticipants(e.target.value)}
-                placeholder="e.g. 6"
+                placeholder={t.eventForm.minParticipantsPlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Title</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.title}</label>
             <input
               type="text"
               required
@@ -215,7 +217,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
               maxLength={120}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={isSeries ? "e.g. Tuesday Hall Training" : "e.g. Cup Quarterfinal"}
+              placeholder={isSeries ? t.eventForm.titlePlaceholderSeries : t.eventForm.titlePlaceholderOneOff}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
             />
           </div>
@@ -224,13 +226,13 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
             <>
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Weekday</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.weekday}</label>
                   <select
                     value={weekday}
                     onChange={(e) => setWeekday(Number(e.target.value))}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
                   >
-                    {WEEKDAYS.map((w) => (
+                    {t.weekdays.map((w) => (
                       <option key={w.value} value={w.value}>
                         {w.label}
                       </option>
@@ -239,7 +241,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Start Time
+                    {t.eventForm.startTime}
                   </label>
                   <input
                     type="time"
@@ -250,7 +252,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">End Time</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.endTime}</label>
                   <input
                     type="time"
                     required
@@ -264,7 +266,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Valid From
+                    {t.eventForm.validFrom}
                   </label>
                   <input
                     type="date"
@@ -276,7 +278,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Valid Until (optional)
+                    {t.eventForm.validUntil}
                   </label>
                   <input
                     type="date"
@@ -291,7 +293,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
             <>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Starts</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.starts}</label>
                   <input
                     type="datetime-local"
                     required
@@ -301,7 +303,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Ends</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.ends}</label>
                   <input
                     type="datetime-local"
                     required
@@ -314,7 +316,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Response Deadline (optional)
+                  {t.eventForm.responseDeadline}
                 </label>
                 <input
                   type="datetime-local"
@@ -328,28 +330,28 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Location / Venue (optional)
+              {t.eventForm.location}
             </label>
             <input
               type="text"
               maxLength={160}
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="e.g. Sporthalle Nord, Court 2"
+              placeholder={t.eventForm.locationPlaceholder}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Description / Notes (optional)
+              {t.eventForm.description}
             </label>
             <textarea
               rows={3}
               maxLength={2000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Meeting point, jersey colors, equipment..."
+              placeholder={t.eventForm.descriptionPlaceholder}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
             />
           </div>
@@ -359,7 +361,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
               to={mode === "edit" && eventId ? `/events/${eventId}` : `/teams/${resolvedTeamId ?? ""}`}
               className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
-              Cancel
+              {t.common.cancel}
             </Link>
             <button
               type="submit"
@@ -367,12 +369,12 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
               className="rounded-xl bg-court-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-court-700 disabled:opacity-60"
             >
               {saving
-                ? "Saving..."
+                ? t.common.saving
                 : mode === "edit"
-                  ? "Save Changes"
+                  ? t.eventForm.saveChanges
                   : isSeries
-                    ? "Create Weekly Series"
-                    : "Create Event"}
+                    ? t.eventForm.createSeries
+                    : t.eventForm.createEvent}
             </button>
           </div>
         </form>

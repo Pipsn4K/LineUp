@@ -28,8 +28,10 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { formatDateTimeShort, formatEventDateRange } from "../lib/format";
 import { EventBadge } from "../components/EventBadge";
+import { useTranslation } from "../i18n/translations";
 
 export function EventDetailPage() {
+  const { language, t } = useTranslation();
   const { eventId } = useParams<{ eventId: string }>();
   const { user } = useAuth();
 
@@ -67,11 +69,11 @@ export function EventDetailPage() {
         setComment(mine.comment ?? "");
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load event");
+      setError(err instanceof ApiError ? err.message : t.eventDetail.failedToLoad);
     } finally {
       setLoading(false);
     }
-  }, [eventId, user?.id]);
+  }, [eventId, user?.id, t.eventDetail.failedToLoad]);
 
   useEffect(() => {
     void loadData();
@@ -89,7 +91,7 @@ export function EventDetailPage() {
       });
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save response");
+      setError(err instanceof ApiError ? err.message : t.eventDetail.couldNotSaveResponse);
     } finally {
       setSavingAttendance(false);
     }
@@ -109,7 +111,7 @@ export function EventDetailPage() {
       setGuestNote("");
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not add guest player");
+      setError(err instanceof ApiError ? err.message : t.eventDetail.couldNotAddGuest);
     } finally {
       setAddingGuest(false);
     }
@@ -122,7 +124,7 @@ export function EventDetailPage() {
       await api.removeGuest(event.id, guestId);
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not remove guest player");
+      setError(err instanceof ApiError ? err.message : t.eventDetail.couldNotRemoveGuest);
     }
   };
 
@@ -133,7 +135,7 @@ export function EventDetailPage() {
       await api.cancelEvent(event.id, !event.cancelled);
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not update event status");
+      setError(err instanceof ApiError ? err.message : t.eventDetail.couldNotUpdateStatus);
     }
   };
 
@@ -166,12 +168,12 @@ export function EventDetailPage() {
   if (!event || !overview) {
     return (
       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
-        {error ?? "Event not found"}
+        {error ?? t.eventDetail.eventNotFound}
       </div>
     );
   }
 
-  const { dateLabel, timeLabel } = formatEventDateRange(event.startsAt, event.endsAt);
+  const { dateLabel, timeLabel } = formatEventDateRange(event.startsAt, event.endsAt, language);
   const isAdmin = myRole === "ADMIN";
   const deadlinePassed =
     event.responseDeadline !== null && new Date() > new Date(event.responseDeadline);
@@ -193,7 +195,7 @@ export function EventDetailPage() {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to {event.team.name}
+          {t.eventDetail.backToTeam(event.team.name)}
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +205,7 @@ export function EventDetailPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-3.5 w-3.5" />
-            Calendar (.ics)
+            {t.eventDetail.calendarIcs}
           </button>
 
           {isAdmin && (
@@ -213,7 +215,7 @@ export function EventDetailPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <Edit3 className="h-3.5 w-3.5" />
-                Edit Event
+                {t.eventForm.editEventTitle}
               </Link>
               {event.seriesId && (
                 <Link
@@ -221,7 +223,7 @@ export function EventDetailPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
-                  Edit Series
+                  {t.eventDetail.editSeries}
                 </Link>
               )}
               {!event.cancelledBySeriesEnd && (
@@ -236,11 +238,11 @@ export function EventDetailPage() {
                 >
                   {event.cancelled ? (
                     <>
-                      <RotateCcw className="h-3.5 w-3.5" /> Restore Event
+                      <RotateCcw className="h-3.5 w-3.5" /> {t.eventDetail.restoreEvent}
                     </>
                   ) : (
                     <>
-                      <Ban className="h-3.5 w-3.5" /> Cancel Event
+                      <Ban className="h-3.5 w-3.5" /> {t.eventDetail.cancelEvent}
                     </>
                   )}
                 </button>
@@ -263,7 +265,7 @@ export function EventDetailPage() {
           {belowMin && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
               <AlertTriangle className="h-3.5 w-3.5" />
-              Too few confirmations ({overview.counts.totalConfirmed}/{event.minParticipants})
+              {t.eventDetail.tooFewConfirmations(overview.counts.totalConfirmed, event.minParticipants)}
             </span>
           )}
         </div>
@@ -284,8 +286,8 @@ export function EventDetailPage() {
             {event.responseDeadline && (
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="h-4 w-4 text-slate-400" />
-                RSVP by {formatDateTimeShort(event.responseDeadline)}
-                {deadlinePassed && " (closed)"}
+                {t.eventDetail.rsvpBy} {formatDateTimeShort(event.responseDeadline, language)}
+                {deadlinePassed && t.eventDetail.closed}
               </span>
             )}
           </div>
@@ -300,10 +302,10 @@ export function EventDetailPage() {
       {/* My response */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">Your Response</h2>
+          <h2 className="text-base font-bold text-slate-900">{t.eventDetail.yourResponse}</h2>
           {myCurrent && (
             <span className="text-xs font-medium text-slate-500">
-              Current: <strong className="text-slate-800">{myCurrent.status}</strong>
+              {t.eventDetail.currentStatus} <strong className="text-slate-800">{t.attendanceStatus[myCurrent.status]}</strong>
             </span>
           )}
         </div>
@@ -319,7 +321,7 @@ export function EventDetailPage() {
                 : "border-slate-300 bg-white text-slate-700 hover:bg-emerald-50"
             }`}
           >
-            <Check className="h-4 w-4" /> Going
+            <Check className="h-4 w-4" /> {t.eventDetail.going}
           </button>
           <button
             type="button"
@@ -331,7 +333,7 @@ export function EventDetailPage() {
                 : "border-slate-300 bg-white text-slate-700 hover:bg-amber-50"
             }`}
           >
-            <HelpCircle className="h-4 w-4" /> Maybe
+            <HelpCircle className="h-4 w-4" /> {t.eventDetail.maybe}
           </button>
           <button
             type="button"
@@ -343,7 +345,7 @@ export function EventDetailPage() {
                 : "border-slate-300 bg-white text-slate-700 hover:bg-rose-50"
             }`}
           >
-            <X className="h-4 w-4" /> Decline
+            <X className="h-4 w-4" /> {t.eventDetail.decline}
           </button>
         </div>
 
@@ -354,7 +356,7 @@ export function EventDetailPage() {
             disabled={responseLocked}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="Optional comment (e.g. arriving 10 min late, bringing balls)"
+            placeholder={t.eventDetail.commentPlaceholder}
             className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20 disabled:bg-slate-100"
           />
           <button
@@ -363,7 +365,7 @@ export function EventDetailPage() {
             onClick={() => handleSaveAttendance(myCurrent?.status ?? selectedStatus)}
             className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
           >
-            Save Note
+            {t.eventDetail.saveNote}
           </button>
         </div>
       </div>
@@ -371,34 +373,34 @@ export function EventDetailPage() {
       {/* Participant groups */}
       <div className="grid gap-4 md:grid-cols-2">
         <ParticipantGroup
-          title={`Going (${overview.counts.yes})`}
+          title={t.eventDetail.goingGroup(overview.counts.yes)}
           badgeClass="bg-emerald-100 text-emerald-800"
           items={overview.yes}
-          emptyText="No confirmations yet."
+          emptyText={t.eventDetail.goingEmpty}
         />
         <ParticipantGroup
-          title={`Maybe (${overview.counts.maybe})`}
+          title={t.eventDetail.maybeGroup(overview.counts.maybe)}
           badgeClass="bg-amber-100 text-amber-800"
           items={overview.maybe}
-          emptyText="Nobody marked maybe."
+          emptyText={t.eventDetail.maybeEmpty}
         />
         <ParticipantGroup
-          title={`Declined (${overview.counts.no})`}
+          title={t.eventDetail.declinedGroup(overview.counts.no)}
           badgeClass="bg-rose-100 text-rose-800"
           items={overview.no}
-          emptyText="No declines."
+          emptyText={t.eventDetail.declinedEmpty}
         />
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-slate-900">
-              Not Responded Yet ({overview.counts.open})
+              {t.eventDetail.notRespondedGroup(overview.counts.open)}
             </h3>
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-              Open
+              {t.eventDetail.openBadge}
             </span>
           </div>
           {overview.open.length === 0 ? (
-            <p className="text-sm text-slate-400">Everyone has responded!</p>
+            <p className="text-sm text-slate-400">{t.eventDetail.everyoneResponded}</p>
           ) : (
             <ul className="space-y-2">
               {overview.open.map((m) => (
@@ -419,10 +421,10 @@ export function EventDetailPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              Guest Players ({overview.guests.length})
+              {t.eventDetail.guestPlayersHeading(overview.guests.length)}
             </h2>
             <p className="text-xs text-slate-500">
-              Total confirmed players (members + guests):{" "}
+              {t.eventDetail.totalConfirmedLabel}{" "}
               <strong>{overview.counts.totalConfirmed}</strong>
             </p>
           </div>
@@ -440,7 +442,7 @@ export function EventDetailPage() {
                   <div className="min-w-0">
                     <p className="font-semibold text-slate-900">{g.name}</p>
                     <p className="text-xs text-slate-500">
-                      Added by {g.addedByName}
+                      {t.eventDetail.addedBy(g.addedByName)}
                       {g.note ? ` · "${g.note}"` : ""}
                     </p>
                   </div>
@@ -448,7 +450,7 @@ export function EventDetailPage() {
                     <button
                       type="button"
                       onClick={() => handleRemoveGuest(g.id)}
-                      title="Remove guest"
+                      title={t.eventDetail.removeGuestTitle}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -468,7 +470,7 @@ export function EventDetailPage() {
               maxLength={80}
               value={guestName}
               onChange={(e) => setGuestName(e.target.value)}
-              placeholder="Guest name (e.g. Max)"
+              placeholder={t.eventDetail.guestNamePlaceholder}
               className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
             />
             <input
@@ -476,7 +478,7 @@ export function EventDetailPage() {
               maxLength={300}
               value={guestNote}
               onChange={(e) => setGuestNote(e.target.value)}
-              placeholder="Optional note (e.g. setter)"
+              placeholder={t.eventDetail.guestNotePlaceholder}
               className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
             />
             <button
@@ -485,7 +487,7 @@ export function EventDetailPage() {
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-court-600 px-4 py-2 text-sm font-semibold text-white hover:bg-court-700 disabled:opacity-60"
             >
               <UserPlus className="h-4 w-4" />
-              Add Guest
+              {t.eventDetail.addGuest}
             </button>
           </form>
         )}

@@ -21,8 +21,10 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { formatDateTimeShort } from "../lib/format";
 import { TeamLogoSettings } from "../components/TeamLogoSettings";
+import { useTranslation } from "../i18n/translations";
 
 export function TeamManagePage() {
+  const { language, t } = useTranslation();
   const { teamId } = useParams<{ teamId: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -58,11 +60,11 @@ export function TeamManagePage() {
         setInvites(invRes.invites);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load team settings");
+      setError(err instanceof ApiError ? err.message : t.teamManage.failedToLoad);
     } finally {
       setLoading(false);
     }
-  }, [teamId]);
+  }, [teamId, t.teamManage.failedToLoad]);
 
   useEffect(() => {
     void loadData();
@@ -99,7 +101,7 @@ export function TeamManagePage() {
       });
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create invite link");
+      setError(err instanceof ApiError ? err.message : t.teamManage.failedCreateInvite);
     } finally {
       setCreatingInvite(false);
     }
@@ -112,7 +114,7 @@ export function TeamManagePage() {
       await api.revokeInvite(teamId, inviteId);
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to revoke invite");
+      setError(err instanceof ApiError ? err.message : t.teamManage.failedRevokeInvite);
     }
   };
 
@@ -124,7 +126,7 @@ export function TeamManagePage() {
       await api.updateMember(teamId, member.userId, { role: nextRole });
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not change role");
+      setError(err instanceof ApiError ? err.message : t.teamManage.couldNotChangeRole);
     }
   };
 
@@ -135,7 +137,7 @@ export function TeamManagePage() {
       await api.updateMember(teamId, member.userId, { isTrainer: !member.isTrainer });
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not change Trainer label");
+      setError(err instanceof ApiError ? err.message : t.teamManage.failedChangeTrainer);
     }
   };
 
@@ -144,8 +146,8 @@ export function TeamManagePage() {
     const isSelf = member.userId === user?.id;
     const confirmed = window.confirm(
       isSelf
-        ? `Are you sure you want to leave ${team?.name}?`
-        : `Remove ${member.displayName} from ${team?.name}?`
+        ? t.teamManage.confirmLeave(team?.name)
+        : t.teamManage.confirmRemove(member.displayName, team?.name)
     );
     if (!confirmed) return;
 
@@ -158,7 +160,7 @@ export function TeamManagePage() {
         await loadData();
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not remove member");
+      setError(err instanceof ApiError ? err.message : t.teamManage.couldNotRemoveMember);
     }
   };
 
@@ -171,7 +173,7 @@ export function TeamManagePage() {
       await api.updateTeam(teamId, { name: teamNameEdit });
       await loadData();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to update team");
+      setError(err instanceof ApiError ? err.message : t.teamManage.failedUpdateTeam);
     } finally {
       setSavingTeam(false);
     }
@@ -179,14 +181,14 @@ export function TeamManagePage() {
 
   const handleDeleteTeam = async () => {
     if (!teamId || !team) return;
-    if (!window.confirm(`Delete "${team.name}" and all its events? This cannot be undone.`)) {
+    if (!window.confirm(t.teamManage.confirmDeleteTeam(team.name))) {
       return;
     }
     try {
       await api.deleteTeam(teamId);
       navigate("/teams", { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to delete team");
+      setError(err instanceof ApiError ? err.message : t.teamManage.failedDeleteTeam);
     }
   };
 
@@ -197,7 +199,7 @@ export function TeamManagePage() {
   if (!team) {
     return (
       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
-        {error ?? "Team not found"}
+        {error ?? t.teamManage.teamNotFound}
       </div>
     );
   }
@@ -210,10 +212,10 @@ export function TeamManagePage() {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to {team.name}
+          {t.teamManage.backToTeam(team.name)}
         </Link>
         <h1 className="mt-2 text-2xl font-bold text-slate-900">
-          {isAdmin ? "Team Management & Invites" : "Team Members"}
+          {isAdmin ? t.teamManage.titleAdmin : t.teamManage.titleMember}
         </h1>
       </div>
 
@@ -227,16 +229,16 @@ export function TeamManagePage() {
       {isAdmin && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Invite Links</h2>
+            <h2 className="text-lg font-bold text-slate-900">{t.teamManage.inviteLinksHeading}</h2>
             <p className="text-sm text-slate-500">
-              Share a link so teammates can join {team.name}.
+              {t.teamManage.inviteLinksSubtitle(team.name)}
             </p>
           </div>
 
           <form onSubmit={handleCreateInvite} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] items-end">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Expires in (days, optional)
+                {t.teamManage.expiresInDays}
               </label>
               <input
                 type="number"
@@ -244,13 +246,13 @@ export function TeamManagePage() {
                 max={365}
                 value={expiresInDays}
                 onChange={(e) => setExpiresInDays(e.target.value)}
-                placeholder="Never"
+                placeholder={t.teamManage.neverPlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-court-500 focus:outline-none"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Max uses (optional)
+                {t.teamManage.maxUses}
               </label>
               <input
                 type="number"
@@ -258,7 +260,7 @@ export function TeamManagePage() {
                 max={1000}
                 value={maxUses}
                 onChange={(e) => setMaxUses(e.target.value)}
-                placeholder="Unlimited"
+                placeholder={t.teamManage.unlimitedPlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-court-500 focus:outline-none"
               />
             </div>
@@ -268,7 +270,7 @@ export function TeamManagePage() {
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-court-600 px-4 py-2 text-sm font-semibold text-white hover:bg-court-700 disabled:opacity-60"
             >
               <Link2 className="h-4 w-4" />
-              {creatingInvite ? "Creating..." : "Create Invite Link"}
+              {creatingInvite ? t.teamManage.creatingInvite : t.teamManage.createInviteLink}
             </button>
           </form>
 
@@ -288,15 +290,15 @@ export function TeamManagePage() {
                             : "bg-slate-200 text-slate-600"
                         }`}
                       >
-                        {inv.valid ? "Active" : "Inactive"}
+                        {inv.valid ? t.teamManage.active : t.teamManage.inactive}
                       </span>
                       <span className="text-xs text-slate-600">
-                        Uses: <strong>{inv.usesCount}</strong>
+                        {t.teamManage.usesLabel} <strong>{inv.usesCount}</strong>
                         {inv.maxUses !== null ? ` / ${inv.maxUses}` : ""}
                       </span>
                       {inv.expiresAt && (
                         <span className="text-xs text-slate-500">
-                          Expires {formatDateTimeShort(inv.expiresAt)}
+                          {t.teamManage.expiresLabel} {formatDateTimeShort(inv.expiresAt, language)}
                         </span>
                       )}
                     </div>
@@ -315,11 +317,11 @@ export function TeamManagePage() {
                         >
                           {copiedToken === inv.token ? (
                             <>
-                              <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
+                              <Check className="h-3.5 w-3.5 text-emerald-600" /> {t.teamManage.copied}
                             </>
                           ) : (
                             <>
-                              <Copy className="h-3.5 w-3.5" /> Copy Link
+                              <Copy className="h-3.5 w-3.5" /> {t.teamManage.copyLink}
                             </>
                           )}
                         </button>
@@ -328,7 +330,7 @@ export function TeamManagePage() {
                           onClick={() => handleRevokeInvite(inv.id)}
                           className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                         >
-                          Revoke
+                          {t.teamManage.revoke}
                         </button>
                       </>
                     )}
@@ -344,9 +346,9 @@ export function TeamManagePage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Members ({members.length})</h2>
+            <h2 className="text-lg font-bold text-slate-900">{t.teamManage.membersHeading(members.length)}</h2>
             <p className="text-xs text-slate-500">
-              At least one admin must always remain in the team.
+              {t.teamManage.membersHint}
             </p>
           </div>
         </div>
@@ -367,17 +369,17 @@ export function TeamManagePage() {
                   </span>
                   {m.isTrainer && (
                     <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                      Trainer
+                      {t.teamManage.trainer}
                     </span>
                   )}
-                  {isSelf && <span className="text-xs text-slate-400">(you)</span>}
+                  {isSelf && <span className="text-xs text-slate-400">{t.teamManage.youSuffix}</span>}
                   {m.role === "ADMIN" ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-court-50 border border-court-200 px-2 py-0.5 text-xs font-semibold text-court-700">
-                      <Shield className="h-3 w-3" /> Admin
+                      <Shield className="h-3 w-3" /> {t.common.admin}
                     </span>
                   ) : (
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                      Member
+                      {t.common.member}
                     </span>
                   )}
                 </div>
@@ -389,7 +391,7 @@ export function TeamManagePage() {
                       onClick={() => handleToggleTrainer(m)}
                       className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      {m.isTrainer ? "Remove Trainer Label" : "Make Trainer"}
+                      {m.isTrainer ? t.teamManage.removeTrainer : t.teamManage.makeTrainer}
                     </button>
                   )}
                   {isAdmin && (
@@ -398,21 +400,21 @@ export function TeamManagePage() {
                       disabled={isLastAdmin}
                       title={
                         isLastAdmin
-                          ? "Cannot demote the last admin"
+                          ? t.teamManage.cannotDemoteLastAdmin
                           : m.role === "ADMIN"
-                            ? "Revoke admin role"
-                            : "Grant admin role"
+                            ? t.teamManage.revokeAdminTitle
+                            : t.teamManage.grantAdminTitle
                       }
                       onClick={() => handleToggleRole(m)}
                       className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                     >
                       {m.role === "ADMIN" ? (
                         <>
-                          <ShieldOff className="h-3.5 w-3.5" /> Revoke Admin
+                          <ShieldOff className="h-3.5 w-3.5" /> {t.teamManage.revokeAdmin}
                         </>
                       ) : (
                         <>
-                          <Shield className="h-3.5 w-3.5" /> Make Admin
+                          <Shield className="h-3.5 w-3.5" /> {t.teamManage.makeAdmin}
                         </>
                       )}
                     </button>
@@ -422,12 +424,12 @@ export function TeamManagePage() {
                     <button
                       type="button"
                       disabled={isLastAdmin}
-                      title={isLastAdmin ? "Last admin cannot leave or be removed" : undefined}
+                      title={isLastAdmin ? t.teamManage.lastAdminCannotLeave : undefined}
                       onClick={() => handleRemoveMember(m)}
                       className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-40"
                     >
                       <UserMinus className="h-3.5 w-3.5" />
-                      {isSelf ? "Leave" : "Remove"}
+                      {isSelf ? t.common.leave : t.common.remove}
                     </button>
                   )}
                 </div>
@@ -440,7 +442,7 @@ export function TeamManagePage() {
       {/* Team Settings & Danger Zone (Admin only) */}
       {isAdmin && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-5">
-          <h2 className="text-lg font-bold text-slate-900">Team Settings</h2>
+          <h2 className="text-lg font-bold text-slate-900">{t.teamManage.teamSettingsHeading}</h2>
           <form onSubmit={handleUpdateTeam} className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
@@ -456,7 +458,7 @@ export function TeamManagePage() {
               disabled={savingTeam}
               className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
             >
-              {savingTeam ? "Saving..." : "Rename Team"}
+              {savingTeam ? t.common.saving : t.teamManage.renameTeam}
             </button>
           </form>
 
@@ -464,9 +466,9 @@ export function TeamManagePage() {
 
           <div className="border-t border-slate-200 pt-4 flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold text-rose-700">Delete Team</p>
+              <p className="text-sm font-semibold text-rose-700">{t.teamManage.deleteTeamTitle}</p>
               <p className="text-xs text-slate-500">
-                Permanently removes this team, events, and responses.
+                {t.teamManage.deleteTeamWarning}
               </p>
             </div>
             <button
@@ -474,7 +476,7 @@ export function TeamManagePage() {
               onClick={handleDeleteTeam}
               className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700"
             >
-              <Trash2 className="h-3.5 w-3.5" /> Delete Team
+              <Trash2 className="h-3.5 w-3.5" /> {t.teamManage.deleteTeamTitle}
             </button>
           </div>
         </section>

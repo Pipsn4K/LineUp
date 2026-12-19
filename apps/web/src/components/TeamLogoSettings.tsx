@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { MAX_TEAM_LOGO_BYTES, TEAM_LOGO_CONTENT_TYPES } from "@teamplaner/shared";
 import { api, ApiError } from "../lib/api";
+import { useTranslation } from "../i18n/translations";
 import { TeamLogo } from "./TeamLogo";
 
 interface TeamLogoSettingsProps {
@@ -16,6 +17,7 @@ const logoTypesByExtension: Record<string, string> = {
 };
 
 export function TeamLogoSettings({ teamId, hasLogo }: TeamLogoSettingsProps) {
+  const { t } = useTranslation();
   const inputId = useId();
   const [logoPresent, setLogoPresent] = useState(hasLogo);
   const [logoRevision, setLogoRevision] = useState(0);
@@ -30,11 +32,11 @@ export function TeamLogoSettings({ teamId, hasLogo }: TeamLogoSettingsProps) {
     const extension = file.name.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
     const contentType = file.type || (extension && logoTypesByExtension[extension]);
     if (!contentType || !TEAM_LOGO_CONTENT_TYPES.some((type) => type === contentType)) {
-      setError("Choose a PNG, JPG, or WebP image.");
+      setError(t.teamLogo.invalidFormat);
       return;
     }
     if (file.size === 0 || file.size > MAX_TEAM_LOGO_BYTES) {
-      setError("Choose a non-empty image no larger than 1 MB.");
+      setError(t.teamLogo.invalidSize);
       return;
     }
 
@@ -48,7 +50,7 @@ export function TeamLogoSettings({ teamId, hasLogo }: TeamLogoSettingsProps) {
       setFile(null);
       form.reset();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not upload the team logo.");
+      setError(err instanceof ApiError ? err.message : t.teamLogo.uploadFailed);
     } finally {
       setSaving(false);
     }
@@ -61,7 +63,7 @@ export function TeamLogoSettings({ teamId, hasLogo }: TeamLogoSettingsProps) {
       await api.removeTeamLogo(teamId);
       setLogoPresent(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not remove the team logo.");
+      setError(err instanceof ApiError ? err.message : t.teamLogo.removeFailed);
     } finally {
       setSaving(false);
     }
@@ -70,14 +72,14 @@ export function TeamLogoSettings({ teamId, hasLogo }: TeamLogoSettingsProps) {
   return (
     <form onSubmit={uploadLogo} className="space-y-3 border-t border-slate-200 pt-4">
       <label htmlFor={inputId} className="block text-sm font-semibold text-slate-700">
-        Team logo
+        {t.teamLogo.label}
       </label>
       <div className="flex flex-wrap items-center gap-3">
         {logoPresent && (
           <TeamLogo
             key={logoRevision}
             teamId={teamId}
-            alt="Current team logo"
+            alt={t.teamLogo.currentLogo}
             className="h-14 w-14"
           />
         )}
@@ -95,7 +97,7 @@ export function TeamLogoSettings({ teamId, hasLogo }: TeamLogoSettingsProps) {
         />
       </div>
       <p id={`${inputId}-formats`} className="text-xs text-slate-500">
-        PNG, JPG, or WebP, up to 1 MB and 16 megapixels.
+        {t.teamLogo.formats}
       </p>
       {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       <div className="flex flex-wrap gap-2">
@@ -104,7 +106,7 @@ export function TeamLogoSettings({ teamId, hasLogo }: TeamLogoSettingsProps) {
           disabled={!file || saving}
           className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
         >
-          {logoPresent ? "Replace Logo" : "Upload Logo"}
+          {logoPresent ? t.teamLogo.replace : t.teamLogo.upload}
         </button>
         {logoPresent && (
           <button
@@ -113,10 +115,10 @@ export function TeamLogoSettings({ teamId, hasLogo }: TeamLogoSettingsProps) {
             onClick={() => void removeLogo()}
             className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
-            Remove Logo
+            {t.teamLogo.remove}
           </button>
         )}
-        {saving && <p role="status" className="self-center text-sm text-slate-500">Saving…</p>}
+        {saving && <p role="status" className="self-center text-sm text-slate-500">{t.teamLogo.saving}</p>}
       </div>
     </form>
   );

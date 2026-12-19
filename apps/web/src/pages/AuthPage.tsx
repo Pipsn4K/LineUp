@@ -3,8 +3,10 @@ import { Link, matchPath, useNavigate, useSearchParams } from "react-router-dom"
 import { Volleyball } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../lib/api";
+import { useTranslation } from "../i18n/translations";
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
+  const { t } = useTranslation();
   const { login, register } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -33,7 +35,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         state: matchPath("/join/:token", redirect) ? { acceptInviteFor: user.id } : undefined,
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setError(err instanceof ApiError ? err.message : t.common.genericError);
     } finally {
       setSubmitting(false);
     }
@@ -47,12 +49,12 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             <Volleyball className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900">
-            {mode === "login" ? "Welcome back" : "Create your account"}
+            {mode === "login" ? t.auth.welcomeBack : t.auth.createAccountTitle}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {mode === "login"
-              ? "Sign in to manage trainings, matches, and attendance."
-              : "Join your volleyball team or create a new one."}
+              ? t.auth.loginSubtitle
+              : t.auth.registerSubtitle}
           </p>
         </div>
 
@@ -66,7 +68,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           {mode === "register" && (
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Display Name
+                {t.auth.displayName}
               </label>
               <input
                 type="text"
@@ -75,33 +77,33 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                 maxLength={60}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g. Lena"
+                placeholder={t.auth.displayNamePlaceholder}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t.auth.email}</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="lena@volleyball.local"
+              placeholder={t.auth.emailPlaceholder}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t.auth.password}</label>
             <input
               type="password"
               required
               minLength={mode === "register" ? 8 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode === "register" ? "At least 8 characters" : "Your password"}
+              placeholder={mode === "register" ? t.auth.passwordPlaceholderRegister : t.auth.passwordPlaceholderLogin}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
             />
           </div>
@@ -113,33 +115,33 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           >
             {submitting
               ? mode === "login"
-                ? "Signing in..."
-                : "Creating account..."
+                ? t.auth.signingIn
+                : t.auth.creatingAccount
               : mode === "login"
-                ? "Log in"
-                : "Create account"}
+                ? t.auth.logInButton
+                : t.auth.createAccountButton}
           </button>
         </form>
 
         <div className="mt-6 text-center text-sm text-slate-600">
           {mode === "login" ? (
             <>
-              New here?{" "}
+              {t.auth.newHere}{" "}
               <Link
                 to={`/register${redirect !== "/teams" ? `?redirect=${encodeURIComponent(redirect)}` : ""}`}
                 className="font-semibold text-court-600 hover:underline"
               >
-                Create an account
+                {t.auth.createAccountLink}
               </Link>
             </>
           ) : (
             <>
-              Already have an account?{" "}
+              {t.auth.alreadyHaveAccount}{" "}
               <Link
                 to={`/login${redirect !== "/teams" ? `?redirect=${encodeURIComponent(redirect)}` : ""}`}
                 className="font-semibold text-court-600 hover:underline"
               >
-                Log in
+                {t.auth.logInButton}
               </Link>
             </>
           )}
