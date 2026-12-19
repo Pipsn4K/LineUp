@@ -3,6 +3,9 @@ import { z } from "zod";
 export const TeamRoleEnum = z.enum(["ADMIN", "MEMBER"]);
 export type TeamRole = z.infer<typeof TeamRoleEnum>;
 
+export const PlayerPositionEnum = z.enum(["MIDDLE", "OUTSIDE", "SETTER", "LIBERO"]);
+export type PlayerPosition = z.infer<typeof PlayerPositionEnum>;
+
 export const EventTypeEnum = z.enum(["TRAINING", "MATCH", "CUP", "TOURNAMENT", "OTHER"]);
 export type EventType = z.infer<typeof EventTypeEnum>;
 
@@ -20,6 +23,7 @@ export const registerSchema = z.object({
     .trim()
     .min(2, "Display name must be at least 2 characters")
     .max(60, "Display name must be at most 60 characters"),
+  playerPosition: PlayerPositionEnum.nullish(),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
@@ -35,6 +39,7 @@ export const updateProfileSchema = z.object({
     .trim()
     .min(2, "Display name must be at least 2 characters")
     .max(60, "Display name must be at most 60 characters"),
+  playerPosition: PlayerPositionEnum.nullish(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 

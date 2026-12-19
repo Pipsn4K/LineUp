@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { createGuestSchema, upsertAttendanceSchema } from "@teamplaner/shared";
+import { createGuestSchema, upsertAttendanceSchema, type PlayerPosition } from "@teamplaner/shared";
 import { prisma } from "../db.js";
 import type { AppConfig } from "../env.js";
 import { makeRequireAuth } from "../auth.js";
@@ -72,15 +72,12 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
         prisma.membership.findMany({
           where: { teamId: event.teamId },
           include: {
-            user: { select: { id: true, displayName: true } },
+            user: { select: { id: true, displayName: true, playerPosition: true } },
           },
           orderBy: { joinedAt: "asc" },
         }),
         prisma.attendance.findMany({
           where: { eventId: event.id },
-          include: {
-            user: { select: { id: true, displayName: true } },
-          },
           orderBy: { updatedAt: "asc" },
         }),
         prisma.guestPlayer.findMany({
@@ -94,9 +91,12 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
 
       const attendanceMap = new Map(attendances.map((a) => [a.userId, a]));
 
-      const yes: Array<{
+      type Participant = {
         userId: string;
         displayName: string;
+        playerPosition: PlayerPosition | null;
+      };
+      const yes: Array<Participant & {
         status: string;
         comment: string | null;
         updatedAt: Date;
@@ -104,20 +104,20 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
       }> = [];
       const maybe: typeof yes = [];
       const no: typeof yes = [];
-      const open: Array<{ userId: string; displayName: string; role: string }> = [];
+      const open: Array<Participant & { role: string }> = [];
 
       for (const member of members) {
         const att = attendanceMap.get(member.userId);
+        const participant = {
+          userId: member.user.id,
+          displayName: member.user.displayName,
+          playerPosition: member.user.playerPosition,
+        };
         if (!att) {
-          open.push({
-            userId: member.user.id,
-            displayName: member.user.displayName,
-            role: member.role,
-          });
+          open.push({ ...participant, role: member.role });
         } else {
           const item = {
-            userId: member.user.id,
-            displayName: member.user.displayName,
+            ...participant,
             status: att.status,
             comment: att.comment,
             updatedAt: att.updatedAt,

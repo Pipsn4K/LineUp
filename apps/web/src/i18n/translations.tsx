@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import type { AttendanceStatus, EventType } from "@teamplaner/shared";
+import type { AttendanceStatus, EventType, PlayerPosition } from "@teamplaner/shared";
 
 export type Language = "de" | "en";
 
@@ -52,6 +52,16 @@ export const translations = {
       MAYBE: "Vielleicht",
       NO: "Abgesagt",
     } satisfies Record<AttendanceStatus, string>,
+    playerPositions: {
+      label: "Volleyballposition",
+      none: "Keine Angabe",
+      names: {
+        MIDDLE: "Mitte",
+        OUTSIDE: "Außen",
+        SETTER: "Steller",
+        LIBERO: "Libero",
+      } satisfies Record<PlayerPosition, string>,
+    },
     weekdays: [
       { value: 1, label: "Montag" },
       { value: 2, label: "Dienstag" },
@@ -124,10 +134,10 @@ export const translations = {
     profile: {
       language: "Sprache",
       title: "Mein Profil",
-      displayNameHeading: "Anzeigename",
+      playerDetails: "Spielerprofil",
       nameShownToTeam: "Name, der dem Team angezeigt wird",
-      saveName: "Namen speichern",
-      displayNameUpdated: "Anzeigename aktualisiert.",
+      saveProfile: "Profil speichern",
+      profileUpdated: "Profil aktualisiert.",
       failedUpdateProfile: "Profil konnte nicht aktualisiert werden",
       changePasswordHeading: "Passwort ändern",
       currentPassword: "Aktuelles Passwort",
@@ -368,6 +378,16 @@ export const translations = {
       MAYBE: "Maybe",
       NO: "Declined",
     } satisfies Record<AttendanceStatus, string>,
+    playerPositions: {
+      label: "Volleyball position",
+      none: "Not specified",
+      names: {
+        MIDDLE: "Middle",
+        OUTSIDE: "Outside",
+        SETTER: "Setter",
+        LIBERO: "Libero",
+      } satisfies Record<PlayerPosition, string>,
+    },
     weekdays: [
       { value: 1, label: "Monday" },
       { value: 2, label: "Tuesday" },
@@ -438,10 +458,10 @@ export const translations = {
     profile: {
       language: "Language",
       title: "My Profile",
-      displayNameHeading: "Display Name",
+      playerDetails: "Player Profile",
       nameShownToTeam: "Name shown to team",
-      saveName: "Save Name",
-      displayNameUpdated: "Display name updated.",
+      saveProfile: "Save Profile",
+      profileUpdated: "Profile updated.",
       failedUpdateProfile: "Failed to update profile",
       changePasswordHeading: "Change Password",
       currentPassword: "Current Password",

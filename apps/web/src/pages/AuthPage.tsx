@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Link, matchPath, useNavigate, useSearchParams } from "react-router-dom";
 import { Volleyball } from "lucide-react";
+import type { PlayerPosition } from "@teamplaner/shared";
+import { PlayerPositionField } from "../components/PlayerPositionField";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../lib/api";
 import { useTranslation } from "../i18n/translations";
@@ -15,6 +17,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [playerPosition, setPlayerPosition] = useState<PlayerPosition | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -29,7 +32,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         return;
       }
 
-      const user = await register({ email, password, displayName });
+      const user = await register({ email, password, displayName, playerPosition });
       navigate(redirect, {
         replace: true,
         state: matchPath("/join/:token", redirect) ? { acceptInviteFor: user.id } : undefined,
@@ -81,6 +84,10 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
               />
             </div>
+          )}
+
+          {mode === "register" && (
+            <PlayerPositionField value={playerPosition} onChange={setPlayerPosition} />
           )}
 
           <div>

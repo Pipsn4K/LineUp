@@ -7,12 +7,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum PlayerPosition {
+  MIDDLE
+  OUTSIDE
+  SETTER
+  LIBERO
+}
+
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  displayName  String   @map("display_name")
-  createdAt    DateTime @default(now()) @map("created_at")
+  id             String          @id @default(cuid())
+  email          String          @unique
+  passwordHash   String          @map("password_hash")
+  displayName    String          @map("display_name")
+  playerPosition PlayerPosition? @map("player_position")
+  createdAt      DateTime        @default(now()) @map("created_at")
 
   createdTeams   Team[]         @relation("TeamCreator")
   memberships    Membership[]
