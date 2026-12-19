@@ -11,7 +11,6 @@ import {
   Download,
   Edit3,
   HelpCircle,
-  MapPin,
   RotateCcw,
   Trash2,
   UserPlus,
@@ -28,6 +27,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { formatDateTimeShort, formatEventDateRange } from "../lib/format";
 import { EventBadge } from "../components/EventBadge";
+import { EventLocation } from "../components/EventLocation";
 import { useTranslation } from "../i18n/translations";
 
 export function EventDetailPage() {
@@ -277,12 +277,7 @@ export function EventDetailPage() {
               <Calendar className="h-4 w-4 text-slate-400" />
               {dateLabel} · {timeLabel}
             </span>
-            {event.location && (
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-slate-400" />
-                {event.location}
-              </span>
-            )}
+            <EventLocation location={event.location} />
             {event.responseDeadline && (
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="h-4 w-4 text-slate-400" />

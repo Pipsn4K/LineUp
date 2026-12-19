@@ -8,7 +8,6 @@ import {
   Check,
   Clock,
   HelpCircle,
-  MapPin,
   Plus,
   Settings,
   UserPlus,
@@ -17,6 +16,7 @@ import {
 import { api, ApiError, type EventSummaryDTO, type TeamSummaryDTO } from "../lib/api";
 import { formatDateTimeShort, formatEventDateRange } from "../lib/format";
 import { EventBadge } from "../components/EventBadge";
+import { EventLocation } from "../components/EventLocation";
 import { TeamLogo } from "../components/TeamLogo";
 import { useTranslation } from "../i18n/translations";
 
@@ -188,7 +188,7 @@ export function TeamDashboardPage() {
                 }`}
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <Link to={`/events/${ev.id}`} className="flex-1 min-w-0 group">
+                  <div className="relative flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <EventBadge type={ev.type} cancelled={ev.cancelled} seriesId={ev.seriesId} />
                       {ev.belowMinParticipants && (
@@ -199,8 +199,13 @@ export function TeamDashboardPage() {
                       )}
                     </div>
 
-                    <h2 className="mt-2 text-lg font-bold text-slate-900 group-hover:text-court-700 truncate">
-                      {ev.title}
+                    <h2 className="mt-2 text-lg font-bold text-slate-900 truncate">
+                      <Link
+                        to={`/events/${ev.id}`}
+                        className="hover:text-court-700 after:absolute after:inset-0"
+                      >
+                        {ev.title}
+                      </Link>
                     </h2>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
@@ -208,12 +213,7 @@ export function TeamDashboardPage() {
                         <Calendar className="h-4 w-4 text-slate-400" />
                         {dateLabel} · {timeLabel}
                       </span>
-                      {ev.location && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <MapPin className="h-4 w-4 text-slate-400" />
-                          {ev.location}
-                        </span>
-                      )}
+                      <EventLocation location={ev.location} />
                       {ev.allowsLateResponses && ev.responseDeadline && (
                         <span className="inline-flex items-center gap-1.5">
                           <Clock className="h-4 w-4 text-slate-400" />
@@ -243,7 +243,7 @@ export function TeamDashboardPage() {
                         </span>
                       )}
                     </div>
-                  </Link>
+                  </div>
 
                   <div className="flex sm:flex-col items-stretch sm:items-end justify-between gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                     <div className="grid grid-cols-3 gap-1.5 flex-1 sm:flex-initial">
