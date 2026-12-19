@@ -13,7 +13,7 @@ export function TeamsPage() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
-  const [sport, setSport] = useState("volleyball");
+  const [sport, setSport] = useState("Volleyball");
   const [creating, setCreating] = useState(false);
 
   const loadTeams = useCallback(async () => {
