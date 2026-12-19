@@ -172,10 +172,12 @@ describe("TeamPlaner API MVP E2E", () => {
         email: "captain@volleyball.test",
         password: "password123",
         displayName: "Captain Lena",
+        playerPosition: "SETTER",
       },
     });
     expect(reg1.statusCode).toBe(201);
     const body1 = reg1.json();
+    expect(body1.user.playerPosition).toBe("SETTER");
     const token1 = body1.accessToken as string;
     const user1Id = body1.user.id as string;
 
@@ -191,6 +193,7 @@ describe("TeamPlaner API MVP E2E", () => {
     });
     expect(reg2.statusCode).toBe(201);
     const body2 = reg2.json();
+    expect(body2.user.playerPosition).toBeNull();
     const token2 = body2.accessToken as string;
     const user2Id = body2.user.id as string;
 
@@ -202,6 +205,25 @@ describe("TeamPlaner API MVP E2E", () => {
     });
     expect(refreshRes.statusCode).toBe(200);
     expect(refreshRes.json().accessToken).toBeTruthy();
+    expect(refreshRes.json().user.playerPosition).toBe("SETTER");
+
+    const profileHeaders = { authorization: `Bearer ${token2}` };
+    const changedProfile = await app.inject({
+      method: "PATCH",
+      url: "/me",
+      headers: profileHeaders,
+      payload: { displayName: "Marco", playerPosition: "OUTSIDE" },
+    });
+    expect(changedProfile.statusCode).toBe(200);
+    expect(changedProfile.json().user.playerPosition).toBe("OUTSIDE");
+    const renamedProfile = await app.inject({
+      method: "PATCH",
+      url: "/me",
+      headers: profileHeaders,
+      payload: { displayName: "Marco" },
+    });
+    expect(renamedProfile.statusCode).toBe(200);
+    expect(renamedProfile.json().user.playerPosition).toBe("OUTSIDE");
 
     // 4. Create team -> creator becomes ADMIN
     const teamRes = await app.inject({
@@ -382,10 +404,26 @@ describe("TeamPlaner API MVP E2E", () => {
     });
     expect(overviewRes.statusCode).toBe(200);
     const overview = overviewRes.json();
+    expect(overview.yes).toMatchObject([{ userId: user2Id, playerPosition: "OUTSIDE" }]);
+    expect(overview.open).toMatchObject([{ userId: user1Id, playerPosition: "SETTER" }]);
     expect(overview.counts.yes).toBe(1);
     expect(overview.counts.open).toBe(1);
     expect(overview.counts.guests).toBe(1);
     expect(overview.counts.totalConfirmed).toBe(2);
+
+    const clearedProfile = await app.inject({
+      method: "PATCH",
+      url: "/me",
+      headers: profileHeaders,
+      payload: { displayName: "Marco", playerPosition: null },
+    });
+    expect(clearedProfile.statusCode).toBe(200);
+    expect(clearedProfile.json().user.playerPosition).toBeNull();
+    const updatedOverview = await app.inject({
+      url: `/events/${cupEventId}/attendance`,
+      headers: profileHeaders,
+    });
+    expect(updatedOverview.json().yes).toMatchObject([{ userId: user2Id, playerPosition: null }]);
 
     // 16. Admin promotes user 2 to ADMIN
     const promoteRes = await app.inject({

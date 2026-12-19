@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import type { PlayerPosition } from "@teamplaner/shared";
+import { PlayerPositionField } from "../components/PlayerPositionField";
 import { useAuth } from "../context/AuthContext";
 import { api, ApiError } from "../lib/api";
 import { useTranslation } from "../i18n/translations";
@@ -7,6 +9,7 @@ export function ProfilePage() {
   const { language, setLanguage, t } = useTranslation();
   const { user, refreshUser } = useAuth();
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
+  const [playerPosition, setPlayerPosition] = useState<PlayerPosition | null>(user?.playerPosition ?? null);
   const [profileSaved, setProfileSaved] = useState(false);
   const [profileErr, setProfileErr] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -23,7 +26,7 @@ export function ProfilePage() {
     setProfileSaved(false);
     setSavingProfile(true);
     try {
-      await api.updateProfile({ displayName });
+      await api.updateProfile({ displayName, playerPosition });
       await refreshUser();
       setProfileSaved(true);
     } catch (err) {
@@ -79,7 +82,7 @@ export function ProfilePage() {
         onSubmit={handleSaveProfile}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
       >
-        <h2 className="text-base font-bold text-slate-900">{t.profile.displayNameHeading}</h2>
+        <h2 className="text-base font-bold text-slate-900">{t.profile.playerDetails}</h2>
         {profileErr && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
             {profileErr}
@@ -87,7 +90,7 @@ export function ProfilePage() {
         )}
         {profileSaved && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-            {t.profile.displayNameUpdated}
+            {t.profile.profileUpdated}
           </div>
         )}
         <div>
@@ -102,12 +105,13 @@ export function ProfilePage() {
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none"
           />
         </div>
+        <PlayerPositionField value={playerPosition} onChange={setPlayerPosition} />
         <button
           type="submit"
           disabled={savingProfile}
           className="rounded-xl bg-court-600 px-4 py-2 text-sm font-semibold text-white hover:bg-court-700 disabled:opacity-60"
         >
-          {savingProfile ? t.common.saving : t.profile.saveName}
+          {savingProfile ? t.common.saving : t.profile.saveProfile}
         </button>
       </form>
 

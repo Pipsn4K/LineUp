@@ -7,6 +7,7 @@ import type {
   CreateTeamInput,
   EventType,
   LoginInput,
+  PlayerPosition,
   RegisterInput,
   TeamRole,
   UpdateEventInput,
@@ -157,6 +158,7 @@ export interface UserDTO {
   id: string;
   email: string;
   displayName: string;
+  playerPosition: PlayerPosition | null;
   createdAt: string;
 }
 
@@ -269,9 +271,13 @@ export interface EventDetailDTO {
   } | null;
 }
 
-export interface AttendanceParticipantDTO {
+interface AttendanceMemberDTO {
   userId: string;
   displayName: string;
+  playerPosition: PlayerPosition | null;
+}
+
+export interface AttendanceParticipantDTO extends AttendanceMemberDTO {
   status: AttendanceStatus;
   comment: string | null;
   updatedAt: string;
@@ -292,7 +298,7 @@ export interface AttendanceOverviewDTO {
   yes: AttendanceParticipantDTO[];
   maybe: AttendanceParticipantDTO[];
   no: AttendanceParticipantDTO[];
-  open: Array<{ userId: string; displayName: string; role: TeamRole }>;
+  open: Array<AttendanceMemberDTO & { role: TeamRole }>;
   guests: GuestPlayerDTO[];
   counts: {
     yes: number;

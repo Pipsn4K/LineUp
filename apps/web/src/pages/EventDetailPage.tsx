@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useId, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { AttendanceStatus, TeamRole } from "@teamplaner/shared";
+import { PlayerPositionEnum, type AttendanceStatus, type PlayerPosition, type TeamRole } from "@teamplaner/shared";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -391,30 +391,13 @@ export function EventDetailPage() {
           items={overview.no}
           emptyText={t.eventDetail.declinedEmpty}
         />
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-slate-900">
-              {t.eventDetail.notRespondedGroup(overview.counts.open)}
-            </h3>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-              {t.eventDetail.openBadge}
-            </span>
-          </div>
-          {overview.open.length === 0 ? (
-            <p className="text-sm text-slate-400">{t.eventDetail.everyoneResponded}</p>
-          ) : (
-            <ul className="space-y-2">
-              {overview.open.map((m) => (
-                <li
-                  key={m.userId}
-                  className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700"
-                >
-                  <span>{m.displayName}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <ParticipantGroup
+          title={t.eventDetail.notRespondedGroup(overview.counts.open)}
+          badgeClass="bg-slate-100 text-slate-600"
+          badgeText={t.eventDetail.openBadge}
+          items={overview.open}
+          emptyText={t.eventDetail.everyoneResponded}
+        />
       </div>
 
       {/* Guest Players */}
@@ -500,31 +483,57 @@ export function EventDetailPage() {
 function ParticipantGroup({
   title,
   badgeClass,
+  badgeText,
   items,
   emptyText,
 }: {
   title: string;
   badgeClass: string;
-  items: AttendanceOverviewDTO["yes"];
+  badgeText?: string;
+  items: Array<{
+    userId: string;
+    displayName: string;
+    playerPosition: PlayerPosition | null;
+    comment?: string | null;
+    isLate?: boolean;
+  }>;
   emptyText: string;
 }) {
   const { t } = useTranslation();
+  const headingId = useId();
+  const positionCounts = new Map<PlayerPosition, number>();
+  for (const { playerPosition } of items) {
+    if (playerPosition) {
+      positionCounts.set(playerPosition, (positionCounts.get(playerPosition) ?? 0) + 1);
+    }
+  }
+  const positionSummary = PlayerPositionEnum.options.flatMap((position) => {
+    const count = positionCounts.get(position);
+    return count ? [`${t.playerPositions.names[position]} ${count}`] : [];
+  }).join(", ");
+
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section aria-labelledby={headingId} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+        <h3 id={headingId} className="text-sm font-bold text-slate-900">{title}</h3>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badgeClass}`}>
-          {items.length}
+          {badgeText ?? items.length}
         </span>
       </div>
+      {positionSummary && <p className="mb-3 text-xs text-slate-600">{positionSummary}</p>}
       {items.length === 0 ? (
         <p className="text-sm text-slate-400">{emptyText}</p>
       ) : (
         <ul className="space-y-2">
           {items.map((p) => (
             <li key={p.userId} className="rounded-xl bg-slate-50 px-3 py-2 text-sm">
-              <div className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
-                {p.displayName}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-medium text-slate-900">{p.displayName}</span>
+                {p.playerPosition && (
+                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700">
+                    {t.playerPositions.names[p.playerPosition]}
+                  </span>
+                )}
                 {p.isLate && (
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
                     {t.eventDetail.lateResponse}
@@ -536,6 +545,6 @@ function ParticipantGroup({
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }

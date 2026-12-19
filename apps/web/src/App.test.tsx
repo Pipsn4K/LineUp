@@ -21,6 +21,7 @@ it("switches the app language from the profile and restores the preference on re
     user: {
       id: "player",
       displayName: "Alex",
+      playerPosition: null,
       email: "alex@example.com",
       createdAt: "2026-01-01T10:00:00.000Z",
     },

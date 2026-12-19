@@ -19,6 +19,14 @@ import {
 } from "../auth.js";
 import { parseBody } from "../http.js";
 
+const publicUserSelect = {
+  id: true,
+  email: true,
+  displayName: true,
+  playerPosition: true,
+  createdAt: true,
+} as const;
+
 export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig) {
   const requireAuth = makeRequireAuth(config);
 
@@ -47,8 +55,9 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
         email: emailNormalized,
         passwordHash,
         displayName: input.displayName,
+        playerPosition: input.playerPosition,
       },
-      select: { id: true, email: true, displayName: true, createdAt: true },
+      select: publicUserSelect,
     });
 
     const accessToken = await signAccessToken(user, config.jwtAccessSecret);
@@ -77,6 +86,7 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
       id: user.id,
       email: user.email,
       displayName: user.displayName,
+      playerPosition: user.playerPosition,
       createdAt: user.createdAt,
     };
 
@@ -102,7 +112,7 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
       where: { tokenHash: hashToken(rawToken) },
       include: {
         user: {
-          select: { id: true, email: true, displayName: true, createdAt: true },
+          select: publicUserSelect,
         },
       },
     });
@@ -150,7 +160,7 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
   app.get("/me", { preHandler: requireAuth }, async (request) => {
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: request.authUser!.id },
-      select: { id: true, email: true, displayName: true, createdAt: true },
+      select: publicUserSelect,
     });
     return { user };
   });
@@ -161,8 +171,8 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
 
     const user = await prisma.user.update({
       where: { id: request.authUser!.id },
-      data: { displayName: input.displayName },
-      select: { id: true, email: true, displayName: true, createdAt: true },
+      data: input,
+      select: publicUserSelect,
     });
     return { user };
   });
