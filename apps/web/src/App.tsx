@@ -8,6 +8,7 @@ import { JoinPage } from "./pages/JoinPage";
 import { TeamDashboardPage } from "./pages/TeamDashboardPage";
 import { EventDetailPage } from "./pages/EventDetailPage";
 import { EventFormPage } from "./pages/EventFormPage";
+import { SeriesEditPage } from "./pages/SeriesEditPage";
 import { TeamManagePage } from "./pages/TeamManagePage";
 import { ProfilePage } from "./pages/ProfilePage";
 
@@ -106,6 +107,14 @@ function AppRoutes() {
           element={
             <RequireAuth>
               <EventFormPage mode="edit" />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/events/:eventId/series/edit"
+          element={
+            <RequireAuth>
+              <SeriesEditPage />
             </RequireAuth>
           }
         />

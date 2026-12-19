@@ -20,6 +20,7 @@ describe("TeamPlaner API MVP E2E", () => {
     if (fs.existsSync(testDbPath)) {
       fs.unlinkSync(testDbPath);
     }
+    fs.writeFileSync(testDbPath, "");
     execSync("npx prisma db push --skip-generate", {
       cwd: process.cwd(),
       env: { ...process.env, DATABASE_URL: `file:${testDbPath}` },
@@ -416,4 +417,166 @@ describe("TeamPlaner API MVP E2E", () => {
     expect(cancelRes.statusCode).toBe(200);
     expect(cancelRes.json().event.cancelled).toBe(true);
   });
+  it("edits a weekly series in place and preserves occurrence exceptions and responses", async () => {
+    const { prisma } = await import("./db.js");
+    const { DateTime } = await import("luxon");
+    const zone = "Europe/Berlin";
+    const registered = await app.inject({
+      method: "POST",
+      url: "/auth/register",
+      payload: {
+        email: "weekly-series-admin@volleyball.test",
+        password: "password123",
+        displayName: "Series Admin",
+      },
+    });
+    const headers = { authorization: `Bearer ${registered.json().accessToken}` };
+    const created = await app.inject({
+      method: "POST",
+      url: "/teams",
+      headers,
+      payload: { name: "Weekly Series Test", sport: "volleyball" },
+    });
+    expect(created.statusCode).toBe(201);
+    const teamId = created.json().team.id;
+    const validFrom = DateTime.now().setZone(zone).startOf("week").plus({ weeks: 2 }).toISODate()!;
+    const createdSeries = await app.inject({
+      method: "POST",
+      url: `/teams/${teamId}/series`,
+      headers,
+      payload: {
+        title: "Weekly Training",
+        weekday: 2,
+        startTime: "19:30",
+        endTime: "21:30",
+        location: "Old Hall",
+        validFrom,
+        timezone: zone,
+      },
+    });
+    expect(createdSeries.statusCode).toBe(201);
+    const seriesId = createdSeries.json().series.id;
+    const seriesUrl = `/series/${seriesId}`;
+    const list = () => prisma.event.findMany({ where: { seriesId }, orderBy: { startsAt: "asc" } });
+    const originals = await list();
+    const [regular, exception, manualCancellation, later] = originals;
+    const localStart = (date: Date) => DateTime.fromJSDate(date, { zone });
+
+    const movedStart = localStart(exception.startsAt).plus({ days: 4 }).toISO()!;
+    const movedEnd = localStart(exception.endsAt).plus({ days: 4 }).toISO()!;
+
+    const moved = await app.inject({
+      method: "PATCH",
+      url: `/events/${exception.id}`,
+      headers,
+      payload: {
+        startsAt: new Date(movedStart).toISOString(),
+        endsAt: new Date(movedEnd).toISOString(),
+        location: "Replacement Hall",
+        description: "Individual description",
+      },
+    });
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json().event.scheduleOverride).toBe(true);
+    expect((await app.inject({
+      method: "POST",
+      url: `/events/${manualCancellation.id}/cancel`,
+      headers,
+      payload: { cancelled: true },
+    })).statusCode).toBe(200);
+    expect((await app.inject({
+      method: "PUT",
+      url: `/events/${regular.id}/attendance`,
+      headers,
+      payload: { status: "YES" },
+    })).statusCode).toBe(200);
+
+    const patch = (payload: Record<string, unknown>) =>
+      app.inject({ method: "PATCH", url: seriesUrl, headers, payload });
+    const updated = await patch({ location: "New Hall", weekday: 4, startTime: "18:00" });
+    expect(updated.statusCode).toBe(200);
+    const refreshedLists = await Promise.all([
+      app.inject({ url: `/teams/${teamId}/events`, headers }),
+      app.inject({ url: `/teams/${teamId}/events`, headers }),
+    ]);
+    expect(refreshedLists.map(({ statusCode }) => statusCode)).toEqual([200, 200]);
+
+    const updatedRows = await list();
+    expect(updatedRows.map((event) => event.id).sort()).toEqual(originals.map((event) => event.id).sort());
+    const updatedRegular = updatedRows.find((event) => event.id === regular.id)!;
+    expect(localStart(updatedRegular.startsAt).weekday).toBe(4);
+    expect(localStart(updatedRegular.startsAt).toFormat("HH:mm")).toBe("18:00");
+    const updatedException = updatedRows.find((event) => event.id === exception.id)!;
+    expect(updatedException.startsAt.toISOString()).toBe(new Date(movedStart).toISOString());
+    expect(updatedException).toMatchObject({
+      location: "New Hall",
+      description: "Individual description",
+    });
+    expect(await prisma.attendance.findFirst({ where: { eventId: regular.id } }))
+      .toMatchObject({ status: "YES" });
+
+    expect((await patch({ validUntil: localStart(updatedRegular.startsAt).toISODate() })).statusCode)
+      .toBe(200);
+    expect(await prisma.event.findUnique({ where: { id: later.id } }))
+      .toMatchObject({ cancelled: true, cancelledBySeriesEnd: true });
+    expect((await app.inject({
+      method: "POST",
+      url: `/events/${later.id}/cancel`,
+      headers,
+      payload: { cancelled: false },
+    })).statusCode).toBe(409);
+
+    expect((await app.inject({
+      method: "POST",
+      url: `/events/${manualCancellation.id}/cancel`,
+      headers,
+      payload: { cancelled: false },
+    })).statusCode).toBe(409);
+
+    expect((await patch({ validUntil: null })).statusCode).toBe(200);
+    expect(await prisma.event.findUnique({ where: { id: later.id } }))
+      .toMatchObject({ cancelled: false, cancelledBySeriesEnd: false });
+    expect(await prisma.event.findUnique({ where: { id: manualCancellation.id } }))
+      .toMatchObject({ cancelled: true, cancelledBySeriesEnd: false });
+
+    // Simulate an existing exception created before occurrence weeks were stored.
+    await prisma.event.update({
+      where: { id: exception.id },
+      data: { occurrenceWeek: null, scheduleOverride: false },
+    });
+    const conflicted = await patch({ weekday: 5, location: "Third Hall" });
+    expect(conflicted.statusCode).toBe(409);
+    expect(conflicted.json().conflicts).toContainEqual(expect.objectContaining({ id: exception.id }));
+    expect(await prisma.eventSeries.findUnique({ where: { id: seriesId } }))
+      .toMatchObject({ location: "New Hall", weekday: 4 });
+    expect((await patch({ location: "Third Hall" })).statusCode).toBe(200);
+    expect((await patch({
+      weekday: 5,
+      occurrenceWeeks: { [exception.id]: exception.occurrenceWeek },
+    })).statusCode).toBe(200);
+    expect(await prisma.event.findUnique({ where: { id: exception.id } })).toMatchObject({
+      occurrenceWeek: exception.occurrenceWeek,
+      startsAt: new Date(movedStart),
+      location: "Third Hall",
+    });
+
+    await prisma.event.update({
+      where: { id: exception.id },
+      data: { occurrenceWeek: null, scheduleOverride: true },
+    });
+    const occupiedWeek = (await prisma.event.findUnique({ where: { id: regular.id } }))!.occurrenceWeek;
+    expect((await patch({
+      weekday: 6,
+      occurrenceWeeks: { [exception.id]: occupiedWeek },
+    })).statusCode).toBe(409);
+    expect((await patch({
+      weekday: 6,
+      occurrenceWeeks: { [exception.id]: null },
+    })).statusCode).toBe(200);
+    expect(await prisma.event.findUnique({ where: { id: exception.id } })).toMatchObject({
+      seriesId: null,
+      startsAt: new Date(movedStart),
+    });
+  });
+
 });

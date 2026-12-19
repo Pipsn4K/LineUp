@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { Event, Prisma } from "@prisma/client";
 import {
   createEventSchema,
   createSeriesSchema,
@@ -10,7 +11,35 @@ import { prisma } from "../db.js";
 import type { AppConfig } from "../env.js";
 import { makeRequireAuth } from "../auth.js";
 import { parseBody, requireTeamRole } from "../http.js";
-import { ensureRollingEventsForTeam, materializeSeriesEvents } from "../series.js";
+import {
+  backfillSeriesOccurrenceWeeks,
+  computeOccurrenceForWeek,
+  ensureRollingEventsForTeam,
+  materializeSeriesEvents,
+  withSeriesTransaction,
+} from "../series.js";
+import { editSeries } from "../series-edit.js";
+
+function updateEventWithCurrentState<T>(
+  existing: Event,
+  update: (tx: Prisma.TransactionClient, event: Event) => Promise<T>,
+) {
+  if (!existing.seriesId) return update(prisma, existing);
+  return withSeriesTransaction(async (tx) => {
+    const event = await tx.event.findUnique({ where: { id: existing.id } });
+    return event ? update(tx, event) : null;
+  });
+}
+
+async function outsideSeriesEnd(tx: Prisma.TransactionClient, event: Event, startsAt: Date) {
+  if (!event.seriesId) return false;
+  const series = await tx.eventSeries.findUnique({
+    where: { id: event.seriesId },
+    select: { validUntil: true, timezone: true },
+  });
+  return !!series?.validUntil &&
+    DateTime.fromJSDate(startsAt, { zone: series.timezone }).toISODate()! > series.validUntil;
+}
 
 export async function registerEventRoutes(app: FastifyInstance, config: AppConfig) {
   const requireAuth = makeRequireAuth(config);
@@ -199,36 +228,58 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       const input = parseBody(updateEventSchema, request.body, reply);
       if (!input) return;
 
-      const nextStartsAt = input.startsAt ? new Date(input.startsAt) : existing.startsAt;
-      const nextEndsAt = input.endsAt ? new Date(input.endsAt) : existing.endsAt;
-      if (nextEndsAt.getTime() <= nextStartsAt.getTime()) {
-        return reply.code(400).send({ error: "End time must be after start time" });
-      }
+      const result = await updateEventWithCurrentState(existing, async (tx, current) => {
+        const nextStartsAt = input.startsAt ? new Date(input.startsAt) : current.startsAt;
+        const nextEndsAt = input.endsAt ? new Date(input.endsAt) : current.endsAt;
+        if (nextEndsAt <= nextStartsAt) {
+          return { status: 400, error: "End time must be after start time" } as const;
+        }
+        if (input.cancelled === false && current.cancelled &&
+          await outsideSeriesEnd(tx, current, nextStartsAt)) {
+          return { status: 409, error: "Extend the series to restore this event" } as const;
+        }
 
-      const event = await prisma.event.update({
-        where: { id: existing.id },
-        data: {
-          ...(input.type !== undefined ? { type: input.type } : {}),
-          ...(input.title !== undefined ? { title: input.title } : {}),
-          ...(input.startsAt !== undefined ? { startsAt: nextStartsAt } : {}),
-          ...(input.endsAt !== undefined ? { endsAt: nextEndsAt } : {}),
-          ...(input.location !== undefined ? { location: input.location } : {}),
-          ...(input.description !== undefined ? { description: input.description } : {}),
-          ...(input.responseDeadline !== undefined
-            ? {
-                responseDeadline: input.responseDeadline
-                  ? new Date(input.responseDeadline)
-                  : null,
-              }
-            : {}),
-          ...(input.minParticipants !== undefined
-            ? { minParticipants: input.minParticipants }
-            : {}),
-          ...(input.cancelled !== undefined ? { cancelled: input.cancelled } : {}),
-        },
+        let scheduleOverride: boolean | undefined;
+        if (current.seriesId && (+nextStartsAt !== +current.startsAt || +nextEndsAt !== +current.endsAt)) {
+          const series = await tx.eventSeries.findUnique({ where: { id: current.seriesId } });
+          if (series) {
+            let week = current.occurrenceWeek;
+            if (!week) {
+              const relatedEvents = await tx.event.findMany({ where: { seriesId: series.id } });
+              await backfillSeriesOccurrenceWeeks(tx, series, relatedEvents);
+              const resolved = await tx.event.findUnique({ where: { id: current.id } });
+              week = resolved?.occurrenceWeek ?? null;
+            }
+            const regular = week ? computeOccurrenceForWeek(series, week) : null;
+            scheduleOverride = !regular ||
+              +regular.startsAt !== +nextStartsAt || +regular.endsAt !== +nextEndsAt;
+          }
+        }
+
+        const event = await tx.event.update({
+          where: { id: current.id },
+          data: {
+            ...(input.type !== undefined ? { type: input.type } : {}),
+            ...(input.title !== undefined ? { title: input.title } : {}),
+            ...(input.startsAt !== undefined ? { startsAt: nextStartsAt } : {}),
+            ...(input.endsAt !== undefined ? { endsAt: nextEndsAt } : {}),
+            ...(scheduleOverride !== undefined ? { scheduleOverride } : {}),
+            ...(input.location !== undefined ? { location: input.location } : {}),
+            ...(input.description !== undefined ? { description: input.description } : {}),
+            ...(input.responseDeadline !== undefined
+              ? { responseDeadline: input.responseDeadline ? new Date(input.responseDeadline) : null }
+              : {}),
+            ...(input.minParticipants !== undefined ? { minParticipants: input.minParticipants } : {}),
+            ...(input.cancelled !== undefined ? { cancelled: input.cancelled } : {}),
+            ...(input.cancelled === false ? { cancelledBySeriesEnd: false } : {}),
+          },
+        });
+
+        return { status: 200, event } as const;
       });
-
-      return { event };
+      if (!result) return reply.code(404).send({ error: "Event not found" });
+      if (result.status !== 200) return reply.code(result.status).send({ error: result.error });
+      return { event: result.event };
     }
   );
 
@@ -247,14 +298,20 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       if (!membership) return;
 
       const body = (request.body as { cancelled?: boolean } | undefined) ?? {};
-      const nextCancelled = typeof body.cancelled === "boolean" ? body.cancelled : !existing.cancelled;
-
-      const event = await prisma.event.update({
-        where: { id: existing.id },
-        data: { cancelled: nextCancelled },
+      const result = await updateEventWithCurrentState(existing, async (tx, current) => {
+        const cancelled = typeof body.cancelled === "boolean" ? body.cancelled : !current.cancelled;
+        if (!cancelled && current.cancelled && await outsideSeriesEnd(tx, current, current.startsAt)) {
+          return { status: 409, error: "Extend the series to restore this event" } as const;
+        }
+        const event = await tx.event.update({
+          where: { id: current.id },
+          data: { cancelled, ...(!cancelled ? { cancelledBySeriesEnd: false } : {}) },
+        });
+        return { status: 200, event } as const;
       });
-
-      return { event };
+      if (!result) return reply.code(404).send({ error: "Event not found" });
+      if (result.status !== 200) return reply.code(result.status).send({ error: result.error });
+      return { event: result.event };
     }
   );
 
@@ -327,47 +384,12 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       const input = parseBody(updateSeriesSchema, request.body, reply);
       if (!input) return;
 
-      const nextStartTime = input.startTime ?? existing.startTime;
-      const nextEndTime = input.endTime ?? existing.endTime;
-      if (nextEndTime <= nextStartTime) {
-        return reply.code(400).send({ error: "End time must be after start time" });
+      const result = await editSeries(existing.id, input, config.rollingWeeks);
+      if (result.status === 409) {
+        return reply.code(409).send({ error: result.error, conflicts: result.conflicts });
       }
-
-      const series = await prisma.eventSeries.update({
-        where: { id: existing.id },
-        data: {
-          ...(input.title !== undefined ? { title: input.title } : {}),
-          ...(input.type !== undefined ? { type: input.type } : {}),
-          ...(input.weekday !== undefined ? { weekday: input.weekday } : {}),
-          ...(input.startTime !== undefined ? { startTime: input.startTime } : {}),
-          ...(input.endTime !== undefined ? { endTime: input.endTime } : {}),
-          ...(input.location !== undefined ? { location: input.location } : {}),
-          ...(input.description !== undefined ? { description: input.description } : {}),
-          ...(input.minParticipants !== undefined
-            ? { minParticipants: input.minParticipants }
-            : {}),
-          ...(input.validUntil !== undefined ? { validUntil: input.validUntil } : {}),
-        },
-      });
-
-      // Propagate metadata edits to upcoming uncancelled events in this series
-      const now = new Date();
-      await prisma.event.updateMany({
-        where: {
-          seriesId: series.id,
-          startsAt: { gte: now },
-          cancelled: false,
-        },
-        data: {
-          title: series.title,
-          type: series.type,
-          location: series.location,
-          description: series.description,
-          minParticipants: series.minParticipants,
-        },
-      });
-
-      return { series };
+      if (result.status !== 200) return reply.code(result.status).send({ error: result.error });
+      return { series: result.series };
     }
   );
 

@@ -44,11 +44,20 @@ export function setStoredTokens(accessToken: string | null, refreshToken?: strin
   }
 }
 
+export interface SeriesOccurrenceConflict {
+  id: string;
+  title: string;
+  startsAt: string;
+  suggestedWeek: string | null;
+}
+
 export class ApiError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly conflicts?: SeriesOccurrenceConflict[]
+  ) {
     super(message);
-    this.status = status;
   }
 }
 
@@ -118,13 +127,15 @@ async function apiRequest(
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
+    let conflicts: SeriesOccurrenceConflict[] | undefined;
     try {
-      const errBody = (await res.json()) as { error?: string };
+      const errBody = (await res.json()) as { error?: string; conflicts?: SeriesOccurrenceConflict[] };
+      if (res.status === 409 && Array.isArray(errBody.conflicts)) conflicts = errBody.conflicts;
       if (errBody.error) message = errBody.error;
     } catch {
       // ignore non-json error bodies
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, conflicts);
   }
 
   return res;
@@ -230,6 +241,7 @@ export interface EventSummaryDTO {
 }
 
 export interface EventDetailDTO {
+  cancelledBySeriesEnd?: boolean;
   id: string;
   teamId: string;
   seriesId: string | null;
