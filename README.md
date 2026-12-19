@@ -10,6 +10,16 @@ Self-hosted team planner for volleyball teams (SpielerPlus alternative). Manage 
 - **Recurring Trainings & One-off Events**: Weekly training series (`EventSeries`) materialize concrete `Event` occurrences for a rolling 10-week window in `Europe/Berlin` (preserving wall-clock time across DST), plus one-off events (`TRAINING`, `MATCH`, `CUP`, `TOURNAMENT`, `OTHER`), editing, cancellation, and `.ics` calendar export.
 - **Attendance & Guest Players**: Quick `YES` / `MAYBE` / `NO` buttons with optional comments, grouped participant overview including **Not Responded Yet**, minimum participant warnings, and guest player registration/removal.
 
+## Install LineUp
+
+Open the production site over HTTPS and select **Install app**. When the browser
+does not offer an in-app install prompt, the button shows where to look in the
+browser menu. On Android Chrome, launch LineUp from its home-screen icon to open
+it in its own window.
+
+Sign-in and team data require a connection. After a new release, close all LineUp
+windows and reopen the app to let the new service worker take over.
+
 ## Project Structure
 
 ```

@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LogOut, User, Users, Volleyball } from "lucide-react";
+import { InstallApp } from "./InstallApp";
 import { useAuth } from "../context/AuthContext";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -72,6 +73,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 sm:py-7">{children}</main>
+      <InstallApp />
     </div>
   );
 }
