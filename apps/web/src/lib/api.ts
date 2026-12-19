@@ -221,6 +221,7 @@ export interface EventSummaryDTO {
   location: string | null;
   description: string | null;
   responseDeadline: string | null;
+  allowsLateResponses: boolean;
   minParticipants: number | null;
   cancelled: boolean;
   counts: {
@@ -237,6 +238,7 @@ export interface EventSummaryDTO {
     status: AttendanceStatus;
     comment: string | null;
     updatedAt: string;
+    isLate: boolean;
   } | null;
 }
 
@@ -252,6 +254,7 @@ export interface EventDetailDTO {
   location: string | null;
   description: string | null;
   responseDeadline: string | null;
+  allowsLateResponses: boolean;
   minParticipants: number | null;
   cancelled: boolean;
   team: { id: string; name: string; sport: string };
@@ -272,6 +275,7 @@ export interface AttendanceParticipantDTO {
   status: AttendanceStatus;
   comment: string | null;
   updatedAt: string;
+  isLate: boolean;
 }
 
 export interface GuestPlayerDTO {
@@ -312,6 +316,7 @@ export interface EventSeriesDTO {
   location: string | null;
   description: string | null;
   minParticipants: number | null;
+  responseDeadlineHours: number | null;
   validFrom: string;
   validUntil: string | null;
   timezone: string;

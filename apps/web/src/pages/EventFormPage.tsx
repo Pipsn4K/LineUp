@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { EventType } from "@teamplaner/shared";
+import { maxResponseDeadlineHours, type EventType } from "@teamplaner/shared";
 import { ArrowLeft } from "lucide-react";
 import { EventDateTimeField } from "../components/EventDateTimeField";
 import { api, ApiError } from "../lib/api";
@@ -23,6 +23,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [responseDeadline, setResponseDeadline] = useState("");
+  const [usesSeriesDeadline, setUsesSeriesDeadline] = useState(false);
   const initialDependentDateTime = mode === "create" && startsAt.split("T").every(Boolean)
     ? startsAt
     : undefined;
@@ -33,6 +34,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
   const [endTime, setEndTime] = useState("21:30");
   const [validFrom, setValidFrom] = useState(() => new Date().toISOString().slice(0, 10));
   const [validUntil, setValidUntil] = useState("");
+  const [responseDeadlineHours, setResponseDeadlineHours] = useState("");
 
   const [resolvedTeamId, setResolvedTeamId] = useState<string | undefined>(teamId);
   const [loading, setLoading] = useState(mode === "edit");
@@ -54,6 +56,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
         setMinParticipants(ev.minParticipants ? String(ev.minParticipants) : "");
         setStartsAt(toLocalInputValue(ev.startsAt));
         setEndsAt(toLocalInputValue(ev.endsAt));
+        setUsesSeriesDeadline(ev.allowsLateResponses);
         setResponseDeadline(ev.responseDeadline ? toLocalInputValue(ev.responseDeadline) : "");
       })
       .catch((err) => setError(err instanceof ApiError ? err.message : t.eventForm.failedToLoad))
@@ -77,7 +80,9 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
           location: location.trim() || null,
           description: description.trim() || null,
           minParticipants: parsedMin,
-          responseDeadline: responseDeadline ? localInputToIso(responseDeadline) : null,
+          ...(!usesSeriesDeadline
+            ? { responseDeadline: responseDeadline ? localInputToIso(responseDeadline) : null }
+            : {}),
         });
         navigate(`/events/${eventId}`);
       } else if (resolvedTeamId) {
@@ -93,6 +98,7 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
             minParticipants: parsedMin,
             validFrom,
             validUntil: validUntil || null,
+            responseDeadlineHours: responseDeadlineHours === "" ? null : Number(responseDeadlineHours),
             timezone: "Europe/Berlin",
           });
           navigate(`/teams/${resolvedTeamId}`);
@@ -288,6 +294,18 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                   />
                 </div>
               </div>
+              <label className="block text-sm font-medium text-slate-700">
+                {t.eventForm.responseDeadlineHours}
+                <input
+                  type="number"
+                  min={0}
+                  max={maxResponseDeadlineHours}
+                  step={1}
+                  value={responseDeadlineHours}
+                  onChange={(e) => setResponseDeadlineHours(e.target.value)}
+                  className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
+                />
+              </label>
             </>
           ) : (
             <>
@@ -307,12 +325,14 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                 />
               </div>
 
-              <EventDateTimeField
-                label={t.eventForm.responseDeadline}
-                value={responseDeadline}
-                onChange={setResponseDeadline}
-                initialValue={initialDependentDateTime}
-              />
+              {!usesSeriesDeadline && (
+                <EventDateTimeField
+                  label={t.eventForm.responseDeadline}
+                  value={responseDeadline}
+                  onChange={setResponseDeadline}
+                  initialValue={initialDependentDateTime}
+                />
+              )}
             </>
           )}
 

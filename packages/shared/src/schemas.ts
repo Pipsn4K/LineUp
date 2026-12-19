@@ -134,6 +134,9 @@ export const updateEventSchema = z
   );
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 
+export const maxResponseDeadlineHours = 2_147_483_647; // Prisma Int limit
+const responseDeadlineHoursSchema = z.number().int().min(0).max(maxResponseDeadlineHours).nullable().optional();
+
 export const createSeriesSchema = z
   .object({
     title: z.string().trim().min(2, "Title must be at least 2 characters").max(120),
@@ -144,6 +147,7 @@ export const createSeriesSchema = z
     location: z.string().trim().max(160).nullable().optional(),
     description: z.string().trim().max(2000).nullable().optional(),
     minParticipants: z.number().int().min(1).max(100).nullable().optional(),
+    responseDeadlineHours: responseDeadlineHoursSchema,
     validFrom: z.string().regex(dateOnlyRegex, "validFrom must be YYYY-MM-DD"),
     validUntil: z.string().regex(dateOnlyRegex, "validUntil must be YYYY-MM-DD").nullable().optional(),
     timezone: z.string().trim().min(1).max(64).default("Europe/Berlin"),
@@ -176,6 +180,7 @@ export const updateSeriesSchema = z
     location: z.string().trim().max(160).nullable().optional(),
     description: z.string().trim().max(2000).nullable().optional(),
     minParticipants: z.number().int().min(1).max(100).nullable().optional(),
+    responseDeadlineHours: responseDeadlineHoursSchema,
     validUntil: z.string().regex(dateOnlyRegex, "validUntil must be YYYY-MM-DD").nullable().optional(),
     occurrenceWeeks: z.record(z.string().regex(dateOnlyRegex, "Use YYYY-MM-DD for the occurrence week").nullable()).optional(),
   })

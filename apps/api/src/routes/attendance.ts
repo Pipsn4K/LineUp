@@ -4,6 +4,7 @@ import { prisma } from "../db.js";
 import type { AppConfig } from "../env.js";
 import { makeRequireAuth } from "../auth.js";
 import { parseBody, requireTeamRole } from "../http.js";
+import { getEventResponseDeadline, updateEventWithCurrentState } from "../series.js";
 
 export async function registerAttendanceRoutes(app: FastifyInstance, config: AppConfig) {
   const requireAuth = makeRequireAuth(config);
@@ -22,35 +23,34 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
       const membership = await requireTeamRole(request, reply, event.teamId);
       if (!membership) return;
 
-      if (event.cancelled) {
-        return reply.code(400).send({ error: "Cannot change attendance for a cancelled event" });
-      }
+      const result = await updateEventWithCurrentState(event, async (tx, current) => {
+        if (current.cancelled) {
+          return { error: "Cannot change attendance for a cancelled event" } as const;
+        }
 
-      if (event.responseDeadline && new Date() > event.responseDeadline) {
-        return reply.code(400).send({ error: "The response deadline for this event has passed" });
-      }
+        const { responseDeadline, allowsLateResponses } = getEventResponseDeadline(current);
+        const isLate = responseDeadline !== null && new Date() > responseDeadline;
+        if (isLate && !allowsLateResponses) {
+          return { error: "The response deadline for this event has passed" } as const;
+        }
 
-      const input = parseBody(upsertAttendanceSchema, request.body, reply);
-      if (!input) return;
+        const input = parseBody(upsertAttendanceSchema, request.body, reply);
+        if (!input) return {};
 
-      const userId = request.authUser!.id;
-      const attendance = await prisma.attendance.upsert({
-        where: {
-          eventId_userId: { eventId: event.id, userId },
-        },
-        create: {
-          eventId: event.id,
-          userId,
-          status: input.status,
-          comment: input.comment ?? null,
-        },
-        update: {
-          status: input.status,
-          comment: input.comment ?? null,
-        },
+        const userId = request.authUser!.id;
+        const response = { status: input.status, comment: input.comment ?? null, isLate };
+        const attendance = await tx.attendance.upsert({
+          where: { eventId_userId: { eventId: current.id, userId } },
+          create: { eventId: current.id, userId, ...response },
+          update: response,
+        });
+
+        return { attendance };
       });
 
-      return { attendance };
+      if (!result) return reply.code(404).send({ error: "Event not found" });
+      if (result.error) return reply.code(400).send({ error: result.error });
+      if (result.attendance) return { attendance: result.attendance };
     }
   );
 
@@ -100,6 +100,7 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
         status: string;
         comment: string | null;
         updatedAt: Date;
+        isLate: boolean;
       }> = [];
       const maybe: typeof yes = [];
       const no: typeof yes = [];
@@ -120,6 +121,7 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
             status: att.status,
             comment: att.comment,
             updatedAt: att.updatedAt,
+            isLate: att.isLate,
           };
           if (att.status === "YES") yes.push(item);
           else if (att.status === "MAYBE") maybe.push(item);

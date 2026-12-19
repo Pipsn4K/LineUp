@@ -78,6 +78,29 @@ export function withSeriesTransaction<T>(work: (tx: Prisma.TransactionClient) =>
   });
 }
 
+export function updateEventWithCurrentState<T>(
+  existing: Event,
+  update: (tx: Prisma.TransactionClient, event: Event) => Promise<T>,
+) {
+  if (!existing.seriesId) return update(prisma, existing);
+  return withSeriesTransaction(async (tx) => {
+    const event = await tx.event.findUnique({ where: { id: existing.id } });
+    return event ? update(tx, event) : null;
+  });
+}
+
+export function getEventResponseDeadline(
+  event: Pick<Event, "startsAt" | "responseDeadline" | "responseDeadlineHours">,
+) {
+  const hours = event.responseDeadlineHours;
+  return {
+    responseDeadline: hours === null
+      ? event.responseDeadline
+      : new Date(event.startsAt.getTime() - hours * 60 * 60 * 1000),
+    allowsLateResponses: hours !== null,
+  };
+}
+
 export async function backfillSeriesOccurrenceWeeks<T extends SeriesEventSchedule>(
   tx: Prisma.TransactionClient,
   series: SeriesSchedule,
@@ -183,6 +206,7 @@ export async function materializeSeriesEventsInTransaction(
       location: series.location,
       description: series.description,
       minParticipants: series.minParticipants,
+      responseDeadlineHours: series.responseDeadlineHours,
     })),
   });
   return result.count;

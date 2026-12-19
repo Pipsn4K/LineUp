@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import type { UpdateSeriesInput } from "@teamplaner/shared";
+import { maxResponseDeadlineHours, type UpdateSeriesInput } from "@teamplaner/shared";
 import { api, ApiError, type EventSeriesDTO, type SeriesOccurrenceConflict } from "../lib/api";
 import { useTranslation } from "../i18n/translations";
 
-type SeriesDetails = Pick<EventSeriesDTO, "title" | "type" | "location" | "description" | "minParticipants">;
+type SeriesDetails = Pick<EventSeriesDTO, "title" | "type" | "location" | "description" | "minParticipants" | "responseDeadlineHours">;
 type SeriesSchedule = Pick<EventSeriesDTO, "weekday" | "startTime" | "endTime" | "validUntil">;
 
 const inputClass = "block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20";
@@ -18,7 +18,7 @@ function getSeriesSchedule(series: EventSeriesDTO): SeriesSchedule {
 }
 
 function getSeriesPatch(details: SeriesDetails, schedule: SeriesSchedule, series: EventSeriesDTO): UpdateSeriesInput {
-  const { type, minParticipants } = details;
+  const { type, minParticipants, responseDeadlineHours } = details;
   const title = details.title === series.title ? series.title : details.title.trim();
   const location = details.location === series.location ? series.location : details.location?.trim() || null;
   const description = details.description === series.description
@@ -32,6 +32,7 @@ function getSeriesPatch(details: SeriesDetails, schedule: SeriesSchedule, series
     ...(location !== series.location ? { location } : {}),
     ...(description !== series.description ? { description } : {}),
     ...(minParticipants !== series.minParticipants ? { minParticipants } : {}),
+    ...(responseDeadlineHours !== series.responseDeadlineHours ? { responseDeadlineHours } : {}),
     ...(weekday !== series.weekday ? { weekday } : {}),
     ...(startTime !== series.startTime ? { startTime } : {}),
     ...(endTime !== series.endTime ? { endTime } : {}),
@@ -183,6 +184,22 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
             min={series.validFrom}
             value={schedule.validUntil ?? ""}
             onChange={(e) => setSchedule({ ...schedule, validUntil: e.target.value || null })}
+          />
+        </label>
+
+        <label className={`block ${labelClass}`}>
+          <span>{t.eventForm.responseDeadlineHours}</span>
+          <input
+            className={inputClass}
+            type="number"
+            min={0}
+            max={maxResponseDeadlineHours}
+            step={1}
+            value={details.responseDeadlineHours ?? ""}
+            onChange={(e) => setDetails({
+              ...details,
+              responseDeadlineHours: e.target.value === "" ? null : e.target.valueAsNumber,
+            })}
           />
         </label>
 
