@@ -36,6 +36,28 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - name: Validate Pages API URL
+        id: api
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync } from "node:fs";
+
+          const value = process.env.VITE_API_URL?.trim();
+          if (!value) {
+            console.error("::error title=Missing Pages API URL::Set the repository Actions variable VITE_API_URL under Settings > Secrets and variables > Actions > Variables.");
+            process.exit(1);
+          }
+
+          const apiUrl = URL.parse(value);
+          if (apiUrl?.protocol !== "https:" || apiUrl.username || apiUrl.password || apiUrl.href.includes("?") || apiUrl.href.includes("#")) {
+            console.error("::error title=Invalid Pages API URL::VITE_API_URL must be a public HTTPS base URL without credentials, a query, or a fragment.");
+            process.exit(1);
+          }
+
+          appendFileSync(process.env.GITHUB_OUTPUT, `url=${apiUrl.href.replace(/\/+$/, "")}\n`);
+          JS
       - uses: actions/configure-pages@v6
         id: pages
       - run: npm ci
@@ -43,20 +65,9 @@ jobs:
       - name: Build frontend
         env:
           VITE_APP_BASE: ${{ steps.pages.outputs.base_path }}/
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_API_URL: ${{ steps.api.outputs.url }}
           VITE_USE_HASH_ROUTER: "true"
-        run: |
-          VITE_API_URL=$(node --input-type=module <<'JS'
-          const apiUrl = URL.parse(process.env.VITE_API_URL ?? "");
-          if (apiUrl?.protocol !== "https:" || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash) {
-            console.error("Set the repository Actions variable VITE_API_URL to the public HTTPS API base URL.");
-            process.exit(1);
-          }
-          console.log(apiUrl.href.replace(/\/+$/, ""));
-          JS
-          )
-          export VITE_API_URL
-          npm run build --workspace=@teamplaner/web
+        run: npm run build --workspace=@teamplaner/web
       - uses: actions/upload-pages-artifact@v4
         with:
           path: apps/web/dist
