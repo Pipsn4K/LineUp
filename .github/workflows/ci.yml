@@ -18,6 +18,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - name: Check tracked files for private data
+        shell: bash
+        run: git ls-files -z | node scripts/check-repository-privacy.mjs
       - run: npm ci
       - run: npm run db:generate --workspace=@teamplaner/api
       - run: npm run build
