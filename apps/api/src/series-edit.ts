@@ -62,7 +62,8 @@ export function editSeries(
 
     const { occurrenceWeeks = {}, ...fields } = input;
     const {
-      title, type, location, description, minParticipants, weekday, startTime, endTime, validUntil,
+      title, type, location, description, minParticipants, responseDeadlineHours,
+      weekday, startTime, endTime, validUntil,
     } = fields;
     const metadata = {
       ...(title !== undefined && title !== existing.title ? { title } : {}),
@@ -71,6 +72,9 @@ export function editSeries(
       ...(description !== undefined && description !== existing.description ? { description } : {}),
       ...(minParticipants !== undefined && minParticipants !== existing.minParticipants
         ? { minParticipants }
+        : {}),
+      ...(responseDeadlineHours !== undefined && responseDeadlineHours !== existing.responseDeadlineHours
+        ? { responseDeadlineHours }
         : {}),
     };
     const next = {
@@ -127,7 +131,12 @@ export function editSeries(
         if (week === null) {
           await tx.event.update({
             where: { id: event.id },
-            data: { seriesId: null, scheduleOverride: false, cancelledBySeriesEnd: false },
+            data: {
+              seriesId: null,
+              responseDeadlineHours: null,
+              scheduleOverride: false,
+              cancelledBySeriesEnd: false,
+            },
           });
           detachedIds.add(event.id);
         } else {

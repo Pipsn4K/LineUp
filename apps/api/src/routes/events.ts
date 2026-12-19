@@ -15,21 +15,11 @@ import {
   backfillSeriesOccurrenceWeeks,
   computeOccurrenceForWeek,
   ensureRollingEventsForTeam,
+  getEventResponseDeadline,
   materializeSeriesEvents,
-  withSeriesTransaction,
+  updateEventWithCurrentState,
 } from "../series.js";
 import { editSeries } from "../series-edit.js";
-
-function updateEventWithCurrentState<T>(
-  existing: Event,
-  update: (tx: Prisma.TransactionClient, event: Event) => Promise<T>,
-) {
-  if (!existing.seriesId) return update(prisma, existing);
-  return withSeriesTransaction(async (tx) => {
-    const event = await tx.event.findUnique({ where: { id: existing.id } });
-    return event ? update(tx, event) : null;
-  });
-}
 
 async function outsideSeriesEnd(tx: Prisma.TransactionClient, event: Event, startsAt: Date) {
   if (!event.seriesId) return false;
@@ -77,7 +67,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
         orderBy: { startsAt: "asc" },
         include: {
           attendances: {
-            select: { userId: true, status: true, comment: true, updatedAt: true },
+            select: { userId: true, status: true, comment: true, updatedAt: true, isLate: true },
           },
           _count: {
             select: { guests: true },
@@ -91,7 +81,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       let yesCount = 0;
       let noCount = 0;
       let maybeCount = 0;
-      let myAttendance: { status: string; comment: string | null; updatedAt: Date } | null = null;
+      let myAttendance: { status: string; comment: string | null; updatedAt: Date; isLate: boolean } | null = null;
 
       for (const att of ev.attendances) {
         if (att.status === "YES") yesCount++;
@@ -103,6 +93,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
             status: att.status,
             comment: att.comment,
             updatedAt: att.updatedAt,
+            isLate: att.isLate,
           };
         }
       }
@@ -122,7 +113,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
         endsAt: ev.endsAt,
         location: ev.location,
         description: ev.description,
-        responseDeadline: ev.responseDeadline,
+        ...getEventResponseDeadline(ev),
         minParticipants: ev.minParticipants,
         cancelled: ev.cancelled,
         createdAt: ev.createdAt,
@@ -171,7 +162,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
         },
       });
 
-      return reply.code(201).send({ event });
+      return reply.code(201).send({ event: { ...event, ...getEventResponseDeadline(event) } });
     }
   );
 
@@ -205,7 +196,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       if (!membership) return;
 
       return {
-        event,
+        event: { ...event, ...getEventResponseDeadline(event) },
         myRole: membership.role,
       };
     }
@@ -266,7 +257,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
             ...(scheduleOverride !== undefined ? { scheduleOverride } : {}),
             ...(input.location !== undefined ? { location: input.location } : {}),
             ...(input.description !== undefined ? { description: input.description } : {}),
-            ...(input.responseDeadline !== undefined
+            ...(current.responseDeadlineHours === null && input.responseDeadline !== undefined
               ? { responseDeadline: input.responseDeadline ? new Date(input.responseDeadline) : null }
               : {}),
             ...(input.minParticipants !== undefined ? { minParticipants: input.minParticipants } : {}),
@@ -279,7 +270,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       });
       if (!result) return reply.code(404).send({ error: "Event not found" });
       if (result.status !== 200) return reply.code(result.status).send({ error: result.error });
-      return { event: result.event };
+      return { event: { ...result.event, ...getEventResponseDeadline(result.event) } };
     }
   );
 
@@ -311,7 +302,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       });
       if (!result) return reply.code(404).send({ error: "Event not found" });
       if (result.status !== 200) return reply.code(result.status).send({ error: result.error });
-      return { event: result.event };
+      return { event: { ...result.event, ...getEventResponseDeadline(result.event) } };
     }
   );
 
@@ -354,6 +345,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
           location: input.location ?? null,
           description: input.description ?? null,
           minParticipants: input.minParticipants ?? null,
+          responseDeadlineHours: input.responseDeadlineHours ?? null,
           validFrom: input.validFrom,
           validUntil: input.validUntil ?? null,
           timezone: input.timezone,

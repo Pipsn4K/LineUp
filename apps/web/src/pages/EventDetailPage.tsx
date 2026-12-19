@@ -177,7 +177,7 @@ export function EventDetailPage() {
   const isAdmin = myRole === "ADMIN";
   const deadlinePassed =
     event.responseDeadline !== null && new Date() > new Date(event.responseDeadline);
-  const responseLocked = event.cancelled || deadlinePassed;
+  const responseLocked = event.cancelled || (deadlinePassed && !event.allowsLateResponses);
   const belowMin =
     !event.cancelled &&
     event.minParticipants !== null &&
@@ -287,7 +287,7 @@ export function EventDetailPage() {
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="h-4 w-4 text-slate-400" />
                 {t.eventDetail.rsvpBy} {formatDateTimeShort(event.responseDeadline, language)}
-                {deadlinePassed && t.eventDetail.closed}
+                {deadlinePassed && (event.allowsLateResponses ? t.eventDetail.deadlinePassed : t.eventDetail.closed)}
               </span>
             )}
           </div>
@@ -306,6 +306,7 @@ export function EventDetailPage() {
           {myCurrent && (
             <span className="text-xs font-medium text-slate-500">
               {t.eventDetail.currentStatus} <strong className="text-slate-800">{t.attendanceStatus[myCurrent.status]}</strong>
+              {myCurrent.isLate && <span className="ml-2 text-amber-800">{t.eventDetail.lateResponse}</span>}
             </span>
           )}
         </div>
@@ -507,6 +508,7 @@ function ParticipantGroup({
   items: AttendanceOverviewDTO["yes"];
   emptyText: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between mb-3">
@@ -521,7 +523,14 @@ function ParticipantGroup({
         <ul className="space-y-2">
           {items.map((p) => (
             <li key={p.userId} className="rounded-xl bg-slate-50 px-3 py-2 text-sm">
-              <div className="font-medium text-slate-900">{p.displayName}</div>
+              <div className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
+                {p.displayName}
+                {p.isLate && (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
+                    {t.eventDetail.lateResponse}
+                  </span>
+                )}
+              </div>
               {p.comment && <p className="mt-0.5 text-xs text-slate-600">“{p.comment}”</p>}
             </li>
           ))}

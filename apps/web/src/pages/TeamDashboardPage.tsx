@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  Clock,
   HelpCircle,
   MapPin,
   Plus,
@@ -14,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { api, ApiError, type EventSummaryDTO, type TeamSummaryDTO } from "../lib/api";
-import { formatEventDateRange } from "../lib/format";
+import { formatDateTimeShort, formatEventDateRange } from "../lib/format";
 import { EventBadge } from "../components/EventBadge";
 import { TeamLogo } from "../components/TeamLogo";
 import { useTranslation } from "../i18n/translations";
@@ -176,7 +177,8 @@ export function TeamDashboardPage() {
             const myStatus = ev.myAttendance?.status;
             const deadlinePassed =
               ev.responseDeadline !== null && new Date() > new Date(ev.responseDeadline);
-            const disabled = ev.cancelled || deadlinePassed || updatingEventId === ev.id;
+            const disabled = ev.cancelled || (deadlinePassed && !ev.allowsLateResponses) ||
+              updatingEventId === ev.id;
 
             return (
               <div
@@ -210,6 +212,13 @@ export function TeamDashboardPage() {
                         <span className="inline-flex items-center gap-1.5">
                           <MapPin className="h-4 w-4 text-slate-400" />
                           {ev.location}
+                        </span>
+                      )}
+                      {ev.allowsLateResponses && ev.responseDeadline && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="h-4 w-4 text-slate-400" />
+                          {t.eventDetail.rsvpBy} {formatDateTimeShort(ev.responseDeadline, language)}
+                          {deadlinePassed && t.eventDetail.deadlinePassed}
                         </span>
                       )}
                     </div>
@@ -283,6 +292,12 @@ export function TeamDashboardPage() {
                         <span>{t.teamDashboard.no}</span>
                       </button>
                     </div>
+
+                    {ev.myAttendance?.isLate && (
+                      <span className="self-center text-xs font-medium text-amber-800 sm:self-end">
+                        {t.eventDetail.lateResponse}
+                      </span>
+                    )}
 
                     <Link
                       to={`/events/${ev.id}`}

@@ -15,6 +15,7 @@ const series: EventSeriesDTO = {
   location: "Main Court",
   description: "Bring a ball",
   minParticipants: 8,
+  responseDeadlineHours: null,
   validFrom: "2026-01-01",
   validUntil: "2026-12-31",
   timezone: "Europe/Berlin",
@@ -33,6 +34,7 @@ function renderSeriesEdit() {
       location: "Side Court",
       description: null,
       responseDeadline: null,
+      allowsLateResponses: false,
       minParticipants: null,
       cancelled: false,
       team: { id: "team", name: "Club", sport: "Volleyball" },
@@ -83,6 +85,20 @@ describe("Series editing", () => {
 
     expect(await screen.findByRole("heading", { name: "Team Dashboard" })).toBeTruthy();
     expect(updateSeries).toHaveBeenCalledWith("series", { validUntil: null });
+  });
+
+  it("sets the response deadline in hours without changing the schedule", async () => {
+    renderSeriesEdit();
+    const updateSeries = vi.spyOn(api, "updateSeries").mockResolvedValue({ series });
+    const deadline = await screen.findByRole("spinbutton", {
+      name: "Response deadline in hours before start (optional)",
+    });
+
+    fireEvent.change(deadline, { target: { value: "24" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Series Changes" }));
+
+    expect(await screen.findByRole("heading", { name: "Team Dashboard" })).toBeTruthy();
+    expect(updateSeries).toHaveBeenCalledWith("series", { responseDeadlineHours: 24 });
   });
 
   it("resubmits a schedule edit with the confirmed week", async () => {

@@ -579,4 +579,110 @@ describe("TeamPlaner API MVP E2E", () => {
     });
   });
 
+  it("accepts and marks late series responses while enforcing one-off deadlines", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-03-27T17:29:59Z"));
+    try {
+      const account = await app.inject({
+        method: "POST",
+        url: "/auth/register",
+        payload: {
+          email: "deadline-admin@volleyball.test",
+          password: "password123",
+          displayName: "Deadline Admin",
+        },
+      });
+      const headers = { authorization: `Bearer ${account.json().accessToken}` };
+      const team = await app.inject({
+        method: "POST",
+        url: "/teams",
+        headers,
+        payload: { name: "Deadline Team", sport: "volleyball" },
+      });
+      const teamId = team.json().team.id;
+      const created = await app.inject({
+        method: "POST",
+        url: `/teams/${teamId}/series`,
+        headers,
+        payload: {
+          title: "Sunday Training",
+          weekday: 0,
+          startTime: "19:30",
+          endTime: "21:30",
+          validFrom: "2027-03-28",
+          timezone: "Europe/Berlin",
+          responseDeadlineHours: 24,
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      const seriesId = created.json().series.id;
+      const events = () => app.inject({ url: `/teams/${teamId}/events`, headers });
+      const [first, next] = (await events()).json().events;
+      expect(first).toMatchObject({
+        startsAt: "2027-03-28T17:30:00.000Z",
+        responseDeadline: "2027-03-27T17:30:00.000Z",
+        allowsLateResponses: true,
+      });
+      expect(next.responseDeadline).toBe("2027-04-03T17:30:00.000Z");
+
+      const respond = (id: string, status: string) => app.inject({
+        method: "PUT",
+        url: `/events/${id}/attendance`,
+        headers,
+        payload: { status },
+      });
+      expect((await respond(first.id, "YES")).json().attendance).toMatchObject({ isLate: false });
+
+      vi.setSystemTime(new Date("2027-03-27T17:30:01Z"));
+      const updated = await respond(first.id, "NO");
+      expect(updated.statusCode).toBe(200);
+      expect(updated.json().attendance).toMatchObject({ status: "NO", isLate: true });
+      const overview = await app.inject({ url: `/events/${first.id}/attendance`, headers });
+      expect(overview.json().no).toEqual([expect.objectContaining({ isLate: true })]);
+      expect((await events()).json().events[0].myAttendance).toMatchObject({ isLate: true });
+
+      const standalone = await app.inject({
+        method: "POST",
+        url: `/teams/${teamId}/events`,
+        headers,
+        payload: {
+          type: "TRAINING",
+          title: "One-off Training",
+          startsAt: "2027-04-05T17:30:00Z",
+          endsAt: "2027-04-05T19:30:00Z",
+          responseDeadline: first.responseDeadline,
+        },
+      });
+      expect(standalone.statusCode).toBe(201);
+      expect((await respond(standalone.json().event.id, "YES")).statusCode).toBe(400);
+
+      const patchDeadline = (responseDeadlineHours: number | null) => app.inject({
+        method: "PATCH",
+        url: `/series/${seriesId}`,
+        headers,
+        payload: { responseDeadlineHours },
+      });
+      expect((await patchDeadline(12)).statusCode).toBe(200);
+      const detail = () => app.inject({ url: `/events/${first.id}`, headers });
+      expect((await detail()).json().event.responseDeadline).toBe("2027-03-28T05:30:00.000Z");
+      expect((await events()).json().events[0].myAttendance).toMatchObject({ isLate: true });
+
+      const moved = await app.inject({
+        method: "PATCH",
+        url: `/events/${first.id}`,
+        headers,
+        payload: { startsAt: "2027-03-28T18:30:00Z" },
+      });
+      expect(moved.statusCode).toBe(200);
+      expect(moved.json().event.responseDeadline).toBe("2027-03-28T06:30:00.000Z");
+      expect((await patchDeadline(null)).statusCode).toBe(200);
+      expect((await detail()).json().event).toMatchObject({
+        responseDeadline: null,
+        allowsLateResponses: false,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
 });

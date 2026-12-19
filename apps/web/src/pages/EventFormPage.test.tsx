@@ -15,6 +15,7 @@ const existingEvent: EventDetailDTO = {
   location: null,
   description: null,
   responseDeadline: "2027-01-10T17:10:00.000Z",
+  allowsLateResponses: false,
   minParticipants: 6,
   cancelled: false,
   team: { id: "team", name: "Team", sport: "Volleyball" },
@@ -106,5 +107,54 @@ it("retains saved times outside the quarter-hour grid when editing", async () =>
     expect(within(startTime).queryByRole("option", { name: "19:10" })).toBeNull();
   } finally {
     loadEvent.mockRestore();
+  }
+});
+
+it("sends the weekly response deadline in hours when creating a series", async () => {
+  const createSeries = vi.spyOn(api, "createSeries").mockResolvedValue({
+    series: {
+      id: "series",
+      teamId: "team",
+      title: "Tuesday Practice",
+      type: "TRAINING",
+      weekday: 2,
+      startTime: "19:30",
+      endTime: "21:30",
+      location: null,
+      description: null,
+      minParticipants: null,
+      responseDeadlineHours: 24,
+      validFrom: "2027-01-01",
+      validUntil: null,
+      timezone: "Europe/Berlin",
+    },
+    materializedCount: 10,
+  });
+
+  try {
+    render(
+      <MemoryRouter initialEntries={["/teams/team/events/new"]}>
+        <Routes>
+          <Route path="/teams/:teamId/events/new" element={<EventFormPage mode="create" />} />
+          <Route path="/teams/:teamId" element={<h1>Team Dashboard</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Weekly Training Series" }));
+    fireEvent.change(screen.getByPlaceholderText("e.g. Tuesday Hall Training"), {
+      target: { value: "Tuesday Practice" },
+    });
+    fireEvent.change(screen.getByRole("spinbutton", {
+      name: "Response deadline in hours before start (optional)",
+    }), { target: { value: "24" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create Weekly Series" }));
+
+    expect(await screen.findByRole("heading", { name: "Team Dashboard" })).toBeTruthy();
+    expect(createSeries).toHaveBeenCalledWith("team", expect.objectContaining({
+      responseDeadlineHours: 24,
+    }));
+  } finally {
+    createSeries.mockRestore();
   }
 });

@@ -101,21 +101,22 @@ model InviteLink {
 }
 
 model EventSeries {
-  id              String   @id @default(cuid())
-  teamId          String   @map("team_id")
-  title           String
-  type            String   @default("TRAINING") // TRAINING | MATCH | CUP | TOURNAMENT | OTHER
-  weekday         Int      // 0 = Sunday .. 6 = Saturday
-  startTime       String   @map("start_time") // HH:MM
-  endTime         String   @map("end_time")   // HH:MM
-  location        String?
-  description     String?
-  minParticipants Int?     @map("min_participants")
-  validFrom       String   @map("valid_from")  // YYYY-MM-DD
-  validUntil      String?  @map("valid_until") // YYYY-MM-DD
-  timezone        String   @default("Europe/Berlin")
-  createdById     String   @map("created_by")
-  createdAt       DateTime @default(now()) @map("created_at")
+  id                    String    @id @default(cuid())
+  teamId                String    @map("team_id")
+  title                 String
+  type                  String    @default("TRAINING") // TRAINING | MATCH | CUP | TOURNAMENT | OTHER
+  weekday               Int       // 0 = Sunday .. 6 = Saturday
+  startTime             String    @map("start_time") // HH:MM
+  endTime               String    @map("end_time")   // HH:MM
+  location              String?
+  description           String?
+  minParticipants       Int?      @map("min_participants")
+  responseDeadlineHours Int?      @map("response_deadline_hours")
+  validFrom             String    @map("valid_from")  // YYYY-MM-DD
+  validUntil            String?   @map("valid_until") // YYYY-MM-DD
+  timezone              String    @default("Europe/Berlin")
+  createdById           String    @map("created_by")
+  createdAt             DateTime  @default(now()) @map("created_at")
 
   team      Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
   createdBy User    @relation("SeriesCreator", fields: [createdById], references: [id])
@@ -126,22 +127,23 @@ model EventSeries {
 }
 
 model Event {
-  id                   String    @id @default(cuid())
-  teamId               String    @map("team_id")
-  seriesId             String?   @map("series_id")
-  occurrenceWeek       String?   @map("occurrence_week") // Local Monday, YYYY-MM-DD
-  scheduleOverride     Boolean   @default(false) @map("schedule_override")
-  type                 String    // TRAINING | MATCH | CUP | TOURNAMENT | OTHER
-  title                String
-  startsAt             DateTime  @map("starts_at")
-  endsAt               DateTime  @map("ends_at")
-  location             String?
-  description          String?
-  responseDeadline     DateTime? @map("response_deadline")
-  minParticipants      Int?      @map("min_participants")
-  cancelled            Boolean   @default(false)
-  cancelledBySeriesEnd Boolean   @default(false) @map("cancelled_by_series_end")
-  createdAt            DateTime  @default(now()) @map("created_at")
+  id                    String    @id @default(cuid())
+  teamId                String    @map("team_id")
+  seriesId              String?   @map("series_id")
+  occurrenceWeek        String?   @map("occurrence_week") // Local Monday, YYYY-MM-DD
+  scheduleOverride      Boolean   @default(false) @map("schedule_override")
+  type                  String    // TRAINING | MATCH | CUP | TOURNAMENT | OTHER
+  title                 String
+  startsAt              DateTime  @map("starts_at")
+  endsAt                DateTime  @map("ends_at")
+  location              String?
+  description           String?
+  responseDeadline      DateTime? @map("response_deadline")
+  responseDeadlineHours Int?      @map("response_deadline_hours")
+  minParticipants       Int?      @map("min_participants")
+  cancelled             Boolean   @default(false)
+  cancelledBySeriesEnd  Boolean   @default(false) @map("cancelled_by_series_end")
+  createdAt             DateTime  @default(now()) @map("created_at")
 
   team        Team          @relation(fields: [teamId], references: [id], onDelete: Cascade)
   series      EventSeries?  @relation(fields: [seriesId], references: [id], onDelete: SetNull)
@@ -160,6 +162,7 @@ model Attendance {
   userId    String   @map("user_id")
   status    String   // YES | NO | MAYBE
   comment   String?
+  isLate    Boolean  @default(false) @map("is_late")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
