@@ -186,7 +186,7 @@ export function TeamDashboardPage() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <Link to={`/events/${ev.id}`} className="flex-1 min-w-0 group">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <EventBadge type={ev.type} cancelled={ev.cancelled} />
+                      <EventBadge type={ev.type} cancelled={ev.cancelled} seriesId={ev.seriesId} />
                       {ev.belowMinParticipants && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-800">
                           <AlertTriangle className="h-3 w-3" />
