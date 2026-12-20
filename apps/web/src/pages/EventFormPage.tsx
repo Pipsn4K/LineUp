@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { maxResponseDeadlineHours, type EventType } from "@teamplaner/shared";
 import { ArrowLeft } from "lucide-react";
 import { EventDateTimeField } from "../components/EventDateTimeField";
+import { EventTimeInput } from "../components/EventTimeInput";
 import { api, ApiError } from "../lib/api";
 import { localInputToIso, toLocalInputValue } from "../lib/format";
 import { useTranslation } from "../i18n/translations";
@@ -20,13 +21,22 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
   const [minParticipants, setMinParticipants] = useState("");
 
   // One-off fields
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
+  const [eventDate, setEventDate] = useState("");
+  const [eventStartTime, setEventStartTime] = useState("");
+  const [eventEndTime, setEventEndTime] = useState("");
+  const [savedSchedule, setSavedSchedule] = useState<{ startsAt: string; endsAt: string }>();
   const [responseDeadline, setResponseDeadline] = useState("");
   const [usesSeriesDeadline, setUsesSeriesDeadline] = useState(false);
-  const initialDependentDateTime = mode === "create" && startsAt.split("T").every(Boolean)
+  const startsAt = `${eventDate}T${eventStartTime}`;
+  const endsAt = `${eventDate}T${eventEndTime}`;
+  const initialDependentDateTime = mode === "create" && eventDate && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(eventStartTime)
     ? startsAt
     : undefined;
+  const scheduleChanged = !savedSchedule ||
+    startsAt !== savedSchedule.startsAt ||
+    eventEndTime !== savedSchedule.endsAt.split("T")[1];
+  const savedEndDate = savedSchedule?.endsAt.split("T")[0];
+  const legacyEndDate = savedEndDate !== savedSchedule?.startsAt.split("T")[0] ? savedEndDate : undefined;
 
   // Weekly series fields
   const [weekday, setWeekday] = useState(2); // Tuesday
@@ -54,8 +64,13 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
         setLocation(ev.location ?? "");
         setDescription(ev.description ?? "");
         setMinParticipants(ev.minParticipants ? String(ev.minParticipants) : "");
-        setStartsAt(toLocalInputValue(ev.startsAt));
-        setEndsAt(toLocalInputValue(ev.endsAt));
+        const startsAt = toLocalInputValue(ev.startsAt);
+        const endsAt = toLocalInputValue(ev.endsAt);
+        const [date, startTime] = startsAt.split("T");
+        setEventDate(date);
+        setEventStartTime(startTime);
+        setEventEndTime(endsAt.split("T")[1]);
+        setSavedSchedule({ startsAt, endsAt });
         setUsesSeriesDeadline(ev.allowsLateResponses);
         setResponseDeadline(ev.responseDeadline ? toLocalInputValue(ev.responseDeadline) : "");
       })
@@ -66,6 +81,10 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!isSeries && scheduleChanged && eventEndTime <= eventStartTime) {
+      setError(t.eventForm.endAfterStart);
+      return;
+    }
     setSaving(true);
 
     const parsedMin = minParticipants.trim() ? Number(minParticipants) : null;
@@ -75,8 +94,10 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
         await api.updateEvent(eventId, {
           type,
           title,
-          startsAt: localInputToIso(startsAt),
-          endsAt: localInputToIso(endsAt),
+          ...(scheduleChanged ? {
+            startsAt: localInputToIso(startsAt),
+            endsAt: localInputToIso(endsAt),
+          } : {}),
           location: location.trim() || null,
           description: description.trim() || null,
           minParticipants: parsedMin,
@@ -228,47 +249,68 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {isSeries ? (
+              <div className="col-span-2 sm:col-span-1">
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.weekday}</label>
+                <select
+                  value={weekday}
+                  onChange={(e) => setWeekday(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
+                >
+                  {t.weekdays.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="col-span-2 sm:col-span-1">
+                <label htmlFor="eventDate" className="block text-sm font-medium text-slate-700 mb-1">
+                  {t.eventForm.date}
+                </label>
+                <input
+                  id="eventDate"
+                  type="date"
+                  required
+                  value={eventDate}
+                  onChange={(event) => setEventDate(event.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
+                />
+              </div>
+            )}
+            <div className="min-w-0">
+              <label htmlFor="startTime" className="block text-sm font-medium text-slate-700 mb-1">
+                {t.eventForm.startTime}
+              </label>
+              <EventTimeInput
+                id="startTime"
+                label={t.eventForm.startTime}
+                required
+                value={isSeries ? startTime : eventStartTime}
+                onChange={isSeries ? setStartTime : setEventStartTime}
+              />
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="endTime" className="block text-sm font-medium text-slate-700 mb-1">
+                {t.eventForm.endTime}
+              </label>
+              <EventTimeInput
+                id="endTime"
+                label={t.eventForm.endTime}
+                required
+                value={isSeries ? endTime : eventEndTime}
+                onChange={isSeries ? setEndTime : setEventEndTime}
+              />
+            </div>
+          </div>
+          {legacyEndDate && !scheduleChanged && (
+            <p className="text-sm text-slate-600">{t.eventForm.legacyEndDate} {legacyEndDate}</p>
+          )}
+
           {isSeries ? (
             <>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.weekday}</label>
-                  <select
-                    value={weekday}
-                    onChange={(e) => setWeekday(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
-                  >
-                    {t.weekdays.map((w) => (
-                      <option key={w.value} value={w.value}>
-                        {w.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">
-                    {t.eventForm.startTime}
-                  </label>
-                  <input
-                    type="time"
-                    required
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">{t.eventForm.endTime}</label>
-                  <input
-                    type="time"
-                    required
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-court-500 focus:outline-none focus:ring-2 focus:ring-court-500/20"
-                  />
-                </div>
-              </div>
-
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -307,34 +349,14 @@ export function EventFormPage({ mode }: { mode: "create" | "edit" }) {
                 />
               </label>
             </>
-          ) : (
-            <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <EventDateTimeField
-                  label={t.eventForm.starts}
-                  required
-                  value={startsAt}
-                  onChange={setStartsAt}
-                />
-                <EventDateTimeField
-                  label={t.eventForm.ends}
-                  required
-                  value={endsAt}
-                  onChange={setEndsAt}
-                  initialValue={initialDependentDateTime}
-                />
-              </div>
-
-              {!usesSeriesDeadline && (
-                <EventDateTimeField
-                  label={t.eventForm.responseDeadline}
-                  value={responseDeadline}
-                  onChange={setResponseDeadline}
-                  initialValue={initialDependentDateTime}
-                />
-              )}
-            </>
-          )}
+          ) : !usesSeriesDeadline ? (
+            <EventDateTimeField
+              label={t.eventForm.responseDeadline}
+              value={responseDeadline}
+              onChange={setResponseDeadline}
+              initialValue={initialDependentDateTime}
+            />
+          ) : null}
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">

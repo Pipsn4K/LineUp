@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { maxResponseDeadlineHours, type UpdateSeriesInput } from "@teamplaner/shared";
 import { api, ApiError, type EventSeriesDTO, type SeriesOccurrenceConflict } from "../lib/api";
 import { useTranslation } from "../i18n/translations";
+import { EventTimeInput } from "../components/EventTimeInput";
 
 type SeriesDetails = Pick<EventSeriesDTO, "title" | "type" | "location" | "description" | "minParticipants" | "responseDeadlineHours">;
 type SeriesSchedule = Pick<EventSeriesDTO, "weekday" | "startTime" | "endTime" | "validUntil">;
@@ -154,26 +155,26 @@ function SeriesEditForm({ series, eventPath }: { series: EventSeriesDTO; eventPa
               ))}
             </select>
           </label>
-          <label className={labelClass}>
-            <span>{t.eventForm.startTime}</span>
-            <input
-              className={inputClass}
-              type="time"
+          <div className={`${labelClass} min-w-0`}>
+            <label htmlFor="seriesStartTime">{t.eventForm.startTime}</label>
+            <EventTimeInput
+              id="seriesStartTime"
+              label={t.eventForm.startTime}
               required
               value={schedule.startTime}
-              onChange={(e) => setSchedule({ ...schedule, startTime: e.target.value })}
+              onChange={(value) => setSchedule({ ...schedule, startTime: value })}
             />
-          </label>
-          <label className={labelClass}>
-            <span>{t.eventForm.endTime}</span>
-            <input
-              className={inputClass}
-              type="time"
+          </div>
+          <div className={`${labelClass} min-w-0`}>
+            <label htmlFor="seriesEndTime">{t.eventForm.endTime}</label>
+            <EventTimeInput
+              id="seriesEndTime"
+              label={t.eventForm.endTime}
               required
               value={schedule.endTime}
-              onChange={(e) => setSchedule({ ...schedule, endTime: e.target.value })}
+              onChange={(value) => setSchedule({ ...schedule, endTime: value })}
             />
-          </label>
+          </div>
         </div>
 
         <label className={`block ${labelClass}`}>

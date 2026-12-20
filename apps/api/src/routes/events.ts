@@ -31,6 +31,11 @@ async function outsideSeriesEnd(tx: Prisma.TransactionClient, event: Event, star
     DateTime.fromJSDate(startsAt, { zone: series.timezone }).toISODate()! > series.validUntil;
 }
 
+function shareCalendarDay(startsAt: Date, endsAt: Date) {
+  const zone = "Europe/Berlin";
+  return DateTime.fromJSDate(startsAt, { zone }).hasSame(DateTime.fromJSDate(endsAt, { zone }), "day");
+}
+
 export async function registerEventRoutes(app: FastifyInstance, config: AppConfig) {
   const requireAuth = makeRequireAuth(config);
 
@@ -148,13 +153,19 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       const input = parseBody(createEventSchema, request.body, reply);
       if (!input) return;
 
+      const startsAt = new Date(input.startsAt);
+      const endsAt = new Date(input.endsAt);
+      if (!shareCalendarDay(startsAt, endsAt)) {
+        return reply.code(400).send({ error: "One-off events must start and end on the same day" });
+      }
+
       const event = await prisma.event.create({
         data: {
           teamId,
           type: input.type,
           title: input.title,
-          startsAt: new Date(input.startsAt),
-          endsAt: new Date(input.endsAt),
+          startsAt,
+          endsAt,
           location: input.location ?? null,
           description: input.description ?? null,
           responseDeadline: input.responseDeadline ? new Date(input.responseDeadline) : null,
@@ -225,13 +236,17 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
         if (nextEndsAt <= nextStartsAt) {
           return { status: 400, error: "End time must be after start time" } as const;
         }
+        const scheduleChanged = +nextStartsAt !== +current.startsAt || +nextEndsAt !== +current.endsAt;
+        if (!current.seriesId && scheduleChanged && !shareCalendarDay(nextStartsAt, nextEndsAt)) {
+          return { status: 400, error: "One-off events must start and end on the same day" } as const;
+        }
         if (input.cancelled === false && current.cancelled &&
           await outsideSeriesEnd(tx, current, nextStartsAt)) {
           return { status: 409, error: "Extend the series to restore this event" } as const;
         }
 
         let scheduleOverride: boolean | undefined;
-        if (current.seriesId && (+nextStartsAt !== +current.startsAt || +nextEndsAt !== +current.endsAt)) {
+        if (current.seriesId && scheduleChanged) {
           const series = await tx.eventSeries.findUnique({ where: { id: current.seriesId } });
           if (series) {
             let week = current.occurrenceWeek;

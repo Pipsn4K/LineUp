@@ -12,12 +12,14 @@
   "dependencies": {
     "@teamplaner/shared": "*",
     "lucide-react": "^0.469.0",
+    "luxon": "^3.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.1.1"
   },
   "devDependencies": {
     "@testing-library/react": "^16.1.0",
+    "@types/luxon": "^3.4.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.3.4",

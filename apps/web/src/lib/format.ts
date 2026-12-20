@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 import type { Language } from "../i18n/translations";
 
 const DISPLAY_TZ = "Europe/Berlin";
@@ -57,6 +58,10 @@ export function toLocalInputValue(iso: string): string {
 }
 
 export function localInputToIso(localValue: string): string {
-  // Interpret datetime-local input in Europe/Berlin or browser local
-  return new Date(localValue).toISOString();
+  const dateTime = DateTime.fromISO(localValue, { zone: DISPLAY_TZ });
+  const iso = dateTime.toUTC().toISO();
+  if (!iso || dateTime.toFormat("yyyy-MM-dd'T'HH:mm") !== localValue) {
+    throw new RangeError("Invalid calendar date or time");
+  }
+  return iso;
 }
