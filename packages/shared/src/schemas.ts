@@ -187,7 +187,9 @@ export const updateSeriesSchema = z
     minParticipants: z.number().int().min(1).max(100).nullable().optional(),
     responseDeadlineHours: responseDeadlineHoursSchema,
     validUntil: z.string().regex(dateOnlyRegex, "validUntil must be YYYY-MM-DD").nullable().optional(),
-    occurrenceWeeks: z.record(z.string().regex(dateOnlyRegex, "Use YYYY-MM-DD for the occurrence week").nullable()).optional(),
+    occurrenceWeeks: z
+      .record(z.string(), z.string().regex(dateOnlyRegex, "Use YYYY-MM-DD for the occurrence week").nullable())
+      .optional(),
   })
   .refine(
     (data) => {
