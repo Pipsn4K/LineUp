@@ -8,6 +8,7 @@ import {
   Check,
   Clock,
   HelpCircle,
+  ListFilter,
   Plus,
   Settings,
   UserPlus,
@@ -26,6 +27,7 @@ export function TeamDashboardPage() {
   const [team, setTeam] = useState<TeamSummaryDTO | null>(null);
   const [events, setEvents] = useState<EventSummaryDTO[]>([]);
   const [includePast, setIncludePast] = useState(false);
+  const [oneOffOnly, setOneOffOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingEventId, setUpdatingEventId] = useState<string | null>(null);
@@ -85,6 +87,7 @@ export function TeamDashboardPage() {
   }
 
   const isAdmin = team.role === "ADMIN";
+  const visibleEvents = oneOffOnly ? events.filter((event) => event.seriesId === null) : events;
 
   return (
     <div className="space-y-5">
@@ -134,45 +137,62 @@ export function TeamDashboardPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-        <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setIncludePast(false)}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                !includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+              }`}
+            >
+              {t.teamDashboard.upcoming}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIncludePast(true)}
+              className={`rounded-lg px-3 py-1.5 transition ${
+                includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+              }`}
+            >
+              {t.teamDashboard.allEvents}
+            </button>
+          </div>
           <button
             type="button"
-            onClick={() => setIncludePast(false)}
-            className={`rounded-lg px-3 py-1.5 transition ${
-              !includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+            aria-pressed={oneOffOnly}
+            onClick={() => setOneOffOnly((enabled) => !enabled)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              oneOffOnly
+                ? "border-court-500 bg-court-50 text-court-700 hover:bg-court-100"
+                : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
-            {t.teamDashboard.upcoming}
-          </button>
-          <button
-            type="button"
-            onClick={() => setIncludePast(true)}
-            className={`rounded-lg px-3 py-1.5 transition ${
-              includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
-            }`}
-          >
-            {t.teamDashboard.allEvents}
+            <ListFilter aria-hidden="true" className="h-4 w-4" />
+            {t.teamDashboard.oneOffOnly}
           </button>
         </div>
         <span className="text-xs text-slate-500">
-          {events.length} {events.length === 1 ? t.common.eventSingular : t.common.eventPlural}
+          {visibleEvents.length} {visibleEvents.length === 1 ? t.common.eventSingular : t.common.eventPlural}
         </span>
       </div>
 
-      {events.length === 0 ? (
+      {visibleEvents.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <Calendar className="mx-auto h-10 w-10 text-slate-400" />
-          <h2 className="mt-3 text-base font-semibold text-slate-900">{t.teamDashboard.noUpcomingTitle}</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            {isAdmin
-              ? t.teamDashboard.noUpcomingAdmin
-              : t.teamDashboard.noUpcomingMember}
-          </p>
+          <h2 className="mt-3 text-base font-semibold text-slate-900">
+            {oneOffOnly ? t.teamDashboard.noOneOffEvents : t.teamDashboard.noUpcomingTitle}
+          </h2>
+          {!oneOffOnly && (
+            <p className="mt-1 text-sm text-slate-500">
+              {isAdmin ? t.teamDashboard.noUpcomingAdmin : t.teamDashboard.noUpcomingMember}
+            </p>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
-          {events.map((ev) => {
+          {visibleEvents.map((ev) => {
             const { dateLabel, timeLabel } = formatEventDateRange(ev.startsAt, ev.endsAt, language);
             const myStatus = ev.myAttendance?.status;
             const deadlinePassed =
