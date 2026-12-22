@@ -393,6 +393,37 @@ describe("TeamPlaner API MVP E2E", () => {
     expect(overnightUpdate.statusCode).toBe(400);
     expect(overnightUpdate.json().error).toBe("One-off events must start and end on the same day");
 
+    const pastCup = await app.inject({
+      method: "POST",
+      url: `/teams/${teamId}/events`,
+      headers: { authorization: `Bearer ${token1}` },
+      payload: {
+        type: "CUP",
+        title: "Past cup game",
+        startsAt: "2020-06-01T12:00:00.000Z",
+        endsAt: "2020-06-01T15:00:00.000Z",
+      },
+    });
+    expect(pastCup.statusCode).toBe(201);
+    const pastCupEventId = pastCup.json().event.id as string;
+    const listEventIds = async (token: string, query = "") => {
+      const response = await app.inject({
+        url: `/teams/${teamId}/events${query}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json().events.map((event: { id: string }) => event.id);
+    };
+
+    expect(await listEventIds(token1)).not.toContain(pastCupEventId);
+    expect(await listEventIds(token1, "?includePast=true")).toContain(pastCupEventId);
+    const memberEventIds = await listEventIds(token2, "?includePast=true");
+    expect(memberEventIds).toContain(cupEventId);
+    expect(memberEventIds).not.toContain(pastCupEventId);
+    const pastDateRange = "?from=2020-06-01&to=2020-06-02";
+    expect(await listEventIds(token1, pastDateRange)).toEqual([pastCupEventId]);
+    expect(await listEventIds(token2, pastDateRange)).toEqual([]);
+
     // 12. User 2 responds YES with comment
     const attRes = await app.inject({
       method: "PUT",
