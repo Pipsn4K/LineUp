@@ -26,11 +26,14 @@ export function TeamDashboardPage() {
   const { teamId } = useParams<{ teamId: string }>();
   const [team, setTeam] = useState<TeamSummaryDTO | null>(null);
   const [events, setEvents] = useState<EventSummaryDTO[]>([]);
-  const [includePast, setIncludePast] = useState(false);
+  const [historyTeamId, setHistoryTeamId] = useState<string>();
   const [oneOffOnly, setOneOffOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingEventId, setUpdatingEventId] = useState<string | null>(null);
+
+  const isAdmin = team?.id === teamId && team?.role === "ADMIN";
+  const includePast = isAdmin && historyTeamId === teamId;
 
   const loadData = useCallback(async () => {
     if (!teamId) return;
@@ -86,7 +89,6 @@ export function TeamDashboardPage() {
     );
   }
 
-  const isAdmin = team.role === "ADMIN";
   const visibleEvents = oneOffOnly ? events.filter((event) => event.seriesId === null) : events;
 
   return (
@@ -139,26 +141,32 @@ export function TeamDashboardPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setIncludePast(false)}
-              className={`rounded-lg px-3 py-1.5 transition ${
-                !includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
-              }`}
-            >
-              {t.teamDashboard.upcoming}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIncludePast(true)}
-              className={`rounded-lg px-3 py-1.5 transition ${
-                includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
-              }`}
-            >
-              {t.teamDashboard.allEvents}
-            </button>
-          </div>
+          {isAdmin ? (
+            <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
+              <button
+                type="button"
+                aria-pressed={!includePast}
+                onClick={() => setHistoryTeamId(undefined)}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  !includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+                }`}
+              >
+                {t.teamDashboard.upcoming}
+              </button>
+              <button
+                type="button"
+                aria-pressed={includePast}
+                onClick={() => setHistoryTeamId(teamId)}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+                }`}
+              >
+                {t.teamDashboard.allEvents}
+              </button>
+            </div>
+          ) : (
+            <span className="text-xs font-semibold text-slate-700">{t.teamDashboard.upcoming}</span>
+          )}
           <button
             type="button"
             aria-pressed={oneOffOnly}

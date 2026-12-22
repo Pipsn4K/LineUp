@@ -9,7 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("filters the selected time range to one-off events and updates the count", async () => {
+function renderDashboard(role: "ADMIN" | "MEMBER") {
   const weeklyTraining: EventSummaryDTO = {
     id: "weekly-training",
     teamId: "team-1",
@@ -43,12 +43,12 @@ it("filters the selected time range to one-off events and updates the count", as
       name: "VC Smash",
       sport: "volleyball",
       createdAt: "2026-01-01T10:00:00.000Z",
-      role: "MEMBER",
+      role,
       memberCount: 1,
       hasLogo: false,
     },
   });
-  vi.spyOn(api, "getTeamEvents").mockImplementation(async (_teamId, includePast) => ({
+  const getTeamEvents = vi.spyOn(api, "getTeamEvents").mockImplementation(async (_teamId, includePast) => ({
     events: includePast ? [pastMatch, weeklyTraining] : [weeklyTraining],
   }));
 
@@ -60,7 +60,13 @@ it("filters the selected time range to one-off events and updates the count", as
     </MemoryRouter>,
   );
 
+  return getTeamEvents;
+}
+
+it("lets admins switch time ranges and combine them with the one-off filter", async () => {
+  renderDashboard("ADMIN");
   await screen.findByRole("heading", { name: "Weekly training" });
+  expect(screen.getByRole("button", { name: "Upcoming", pressed: true })).toBeTruthy();
   const filter = screen.getByRole("button", { name: "One-off Events Only", pressed: false });
   fireEvent.click(filter);
   expect(filter.getAttribute("aria-pressed")).toBe("true");
@@ -76,4 +82,17 @@ it("filters the selected time range to one-off events and updates the count", as
   expect(filter.getAttribute("aria-pressed")).toBe("false");
   expect(screen.getByText("2 events")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Weekly training" })).toBeTruthy();
+});
+
+it("shows members the upcoming view and keeps the one-off filter available", async () => {
+  const getTeamEvents = renderDashboard("MEMBER");
+  await screen.findByRole("heading", { name: "Weekly training" });
+
+  expect(getTeamEvents).toHaveBeenCalledWith("team-1", false);
+  expect(screen.getByText("Upcoming")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "All Events" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Past match" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "One-off Events Only", pressed: false }));
+  expect(screen.getByRole("heading", { name: "No one-off events in this view" })).toBeTruthy();
 });
