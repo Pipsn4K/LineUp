@@ -77,7 +77,7 @@ describe("Series editing", () => {
     expect(screen.getByDisplayValue("Main Court")).toBeTruthy();
     expect(screen.getByDisplayValue("Bring a ball")).toBeTruthy();
     expect(screen.getByDisplayValue("8")).toBeTruthy();
-    expect(screen.getByDisplayValue("19:30")).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Start Time" }).value).toBe("19:30");
     expect(screen.getByDisplayValue("2026-12-31")).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Series End Date (optional)"), { target: { value: "" } });
