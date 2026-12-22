@@ -1,9 +1,9 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { ZodSchema } from "zod";
+import type { ZodType } from "zod";
 import { getTeamMembership } from "./auth.js";
 
 export function parseBody<T>(
-  schema: ZodSchema<T>,
+  schema: ZodType<T>,
   body: unknown,
   reply: FastifyReply
 ): T | null {
