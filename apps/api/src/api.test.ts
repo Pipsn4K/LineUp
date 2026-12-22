@@ -351,8 +351,24 @@ describe("TeamPlaner API MVP E2E", () => {
     expect(seriesRes.json().materializedCount).toBeGreaterThanOrEqual(8);
 
     // 11. Create one-off Cup Game event
-    const futureStart = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
-    const futureEnd = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000 + 3 * 3600 * 1000).toISOString();
+    const futureDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    futureDate.setUTCHours(13, 0, 0, 0);
+    const futureStart = futureDate.toISOString();
+    const futureEnd = new Date(futureDate.getTime() + 3 * 3600 * 1000).toISOString();
+    const overnightCup = await app.inject({
+      method: "POST",
+      url: `/teams/${teamId}/events`,
+      headers: { authorization: `Bearer ${token1}` },
+      payload: {
+        type: "CUP",
+        title: "Overnight Cup",
+        startsAt: "2027-01-10T22:00:00.000Z",
+        endsAt: "2027-01-10T23:00:00.000Z",
+      },
+    });
+    expect(overnightCup.statusCode).toBe(400);
+    expect(overnightCup.json().error).toBe("One-off events must start and end on the same day");
+
     const cupRes = await app.inject({
       method: "POST",
       url: `/teams/${teamId}/events`,
@@ -368,6 +384,14 @@ describe("TeamPlaner API MVP E2E", () => {
     });
     expect(cupRes.statusCode).toBe(201);
     const cupEventId = cupRes.json().event.id as string;
+    const overnightUpdate = await app.inject({
+      method: "PATCH",
+      url: `/events/${cupEventId}`,
+      headers: { authorization: `Bearer ${token1}` },
+      payload: { endsAt: new Date(futureDate.getTime() + 24 * 3600 * 1000).toISOString() },
+    });
+    expect(overnightUpdate.statusCode).toBe(400);
+    expect(overnightUpdate.json().error).toBe("One-off events must start and end on the same day");
 
     // 12. User 2 responds YES with comment
     const attRes = await app.inject({
