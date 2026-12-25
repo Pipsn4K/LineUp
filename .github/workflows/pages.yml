@@ -68,7 +68,7 @@ jobs:
           VITE_API_URL: ${{ steps.api.outputs.url }}
           VITE_USE_HASH_ROUTER: "true"
         run: npm run build --workspace=@teamplaner/web
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: apps/web/dist
 
