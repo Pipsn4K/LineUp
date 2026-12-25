@@ -30,7 +30,7 @@
   "devDependencies": {
     "@types/luxon": "^3.4.2",
     "@types/node": "^22.10.5",
-    "prisma": "^6.2.1",
+    "prisma": "^7.10.1",
     "tsx": "^4.19.2",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"
