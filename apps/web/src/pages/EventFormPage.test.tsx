@@ -118,7 +118,7 @@ it("rejects an overnight range in the single-day form", () => {
   expect(create).not.toHaveBeenCalled();
 });
 
-it("uses native time inputs for both event types on touch devices", () => {
+it("offers editable HH:MM fields and quarter-hour choices for both event types on touch devices", () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -126,16 +126,21 @@ it("uses native time inputs for both event types on touch devices", () => {
   }));
   renderForm();
 
-  expect(timeInput("Start Time").type).toBe("time");
-  expect(timeInput("End Time").type).toBe("time");
-  expect(timeInput("Response Deadline (optional) · Time").type).toBe("time");
-  expect(screen.queryByLabelText("Start Time · Choose a quarter-hour time")).toBeNull();
+  expect(timeInput("Start Time").type).toBe("text");
+  expect(timeInput("End Time").type).toBe("text");
+  expect(timeInput("Response Deadline (optional) · Time").type).toBe("text");
+  expect(screen.queryByLabelText("Start Time · Choose a quarter-hour time")).not.toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Weekly Training Series" }));
-  expect(timeInput("Start Time").type).toBe("time");
-  expect(timeInput("End Time").type).toBe("time");
-  expect(timeInput("Start Time").value).toBe("19:30");
-  expect(screen.queryByLabelText("Start Time · Choose a quarter-hour time")).toBeNull();
+  expect(timeInput("Start Time").type).toBe("text");
+  expect(timeInput("End Time").type).toBe("text");
+  fireEvent.change(timeInput("Start Time"), { target: { value: "21:37" } });
+  expect(timeInput("Start Time").value).toBe("21:37");
+
+  fireEvent.change(screen.getByLabelText("Start Time · Choose a quarter-hour time"), {
+    target: { value: "21:45" },
+  });
+  expect(timeInput("Start Time").value).toBe("21:45");
 });
 
 it("preserves an existing multi-day schedule when editing only event details", async () => {
