@@ -417,9 +417,10 @@ describe("TeamPlaner API MVP E2E", () => {
 
     expect(await listEventIds(token1)).not.toContain(pastCupEventId);
     expect(await listEventIds(token1, "?includePast=true")).toContain(pastCupEventId);
+    expect(await listEventIds(token2)).not.toContain(pastCupEventId);
     const memberEventIds = await listEventIds(token2, "?includePast=true");
     expect(memberEventIds).toContain(cupEventId);
-    expect(memberEventIds).not.toContain(pastCupEventId);
+    expect(memberEventIds).toContain(pastCupEventId);
     const pastDateRange = "?from=2020-06-01&to=2020-06-02";
     expect(await listEventIds(token1, pastDateRange)).toEqual([pastCupEventId]);
     expect(await listEventIds(token2, pastDateRange)).toEqual([]);
