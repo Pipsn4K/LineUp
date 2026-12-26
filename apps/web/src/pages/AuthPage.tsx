@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link, matchPath, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, matchPath, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Volleyball } from "lucide-react";
 import type { PlayerPosition } from "@teamplaner/shared";
 import { PlayerPositionField } from "../components/PlayerPositionField";
@@ -9,10 +9,10 @@ import { useTranslation } from "../i18n/translations";
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const { t } = useTranslation();
-  const { login, register } = useAuth();
+  const { user, loading, login, register } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/teams";
+  const redirect = searchParams.get("redirect") || "/";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,10 +39,12 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.common.genericError);
-    } finally {
       setSubmitting(false);
     }
   };
+
+  if (loading) return null;
+  if (user && !submitting) return <Navigate to="/" replace />;
 
   return (
     <div className="mx-auto max-w-md pt-4 sm:pt-10">
@@ -135,7 +137,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             <>
               {t.auth.newHere}{" "}
               <Link
-                to={`/register${redirect !== "/teams" ? `?redirect=${encodeURIComponent(redirect)}` : ""}`}
+                to={`/register${redirect !== "/" ? `?redirect=${encodeURIComponent(redirect)}` : ""}`}
                 className="font-semibold text-court-600 hover:underline"
               >
                 {t.auth.createAccountLink}
@@ -145,7 +147,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             <>
               {t.auth.alreadyHaveAccount}{" "}
               <Link
-                to={`/login${redirect !== "/teams" ? `?redirect=${encodeURIComponent(redirect)}` : ""}`}
+                to={`/login${redirect !== "/" ? `?redirect=${encodeURIComponent(redirect)}` : ""}`}
                 className="font-semibold text-court-600 hover:underline"
               >
                 {t.auth.logInButton}

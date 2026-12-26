@@ -1,12 +1,22 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Calendar, ChevronRight, Plus, Shield, Users } from "lucide-react";
 import { api, ApiError, type TeamSummaryDTO } from "../lib/api";
 import { TeamLogo } from "../components/TeamLogo";
 import { formatDateTimeShort } from "../lib/format";
 import { useTranslation } from "../i18n/translations";
 
-export function TeamsPage() {
+function TeamsLoading() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {[1, 2].map((n) => (
+        <div key={n} className="h-32 animate-pulse rounded-2xl bg-slate-200/70" />
+      ))}
+    </div>
+  );
+}
+
+export function TeamsPage({ openSingleTeam = false }: { openSingleTeam?: boolean }) {
   const { language, t } = useTranslation();
   const navigate = useNavigate();
   const [teams, setTeams] = useState<TeamSummaryDTO[]>([]);
@@ -18,21 +28,26 @@ export function TeamsPage() {
   const [sport, setSport] = useState("Volleyball");
   const [creating, setCreating] = useState(false);
 
-  const loadTeams = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.getTeams();
-      setTeams(res.teams);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.teams.failedToLoad);
-    } finally {
-      setLoading(false);
-    }
-  }, [t.teams.failedToLoad]);
-
   useEffect(() => {
+    let active = true;
+
+    const loadTeams = async () => {
+      try {
+        setLoading(true);
+        const res = await api.getTeams();
+        if (active) setTeams(res.teams);
+      } catch (err) {
+        if (active) setError(err instanceof ApiError ? err.message : t.teams.failedToLoad);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
     void loadTeams();
-  }, [loadTeams]);
+    return () => {
+      active = false;
+    };
+  }, [t.teams.failedToLoad]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,6 +64,13 @@ export function TeamsPage() {
       setCreating(false);
     }
   };
+
+  if (openSingleTeam) {
+    if (loading) return <TeamsLoading />;
+    if (!error && teams.length === 1) {
+      return <Navigate to={`/teams/${teams[0].id}`} replace />;
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -126,11 +148,7 @@ export function TeamsPage() {
       )}
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {[1, 2].map((n) => (
-            <div key={n} className="h-32 animate-pulse rounded-2xl bg-slate-200/70" />
-          ))}
-        </div>
+        <TeamsLoading />
       ) : teams.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <Users className="mx-auto h-10 w-10 text-slate-400" />
