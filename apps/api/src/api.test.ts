@@ -5,7 +5,7 @@ import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
 
-const testDbPath = path.resolve(process.cwd(), "prisma/test.db");
+const testDbPath = path.resolve(process.cwd(), "db/test.db");
 
 describe("TeamPlaner API MVP E2E", () => {
   let app: FastifyInstance;
@@ -20,17 +20,18 @@ describe("TeamPlaner API MVP E2E", () => {
     if (fs.existsSync(testDbPath)) {
       fs.unlinkSync(testDbPath);
     }
+    fs.mkdirSync(path.dirname(testDbPath), { recursive: true });
     fs.writeFileSync(testDbPath, "");
-    execSync("npx prisma db push --skip-generate", {
-      cwd: process.cwd(),
+    execSync("npm run db:init -- --no-advance-ref", {
+      cwd: path.resolve(process.cwd(), "../.."),
       env: { ...process.env, DATABASE_URL: `file:${testDbPath}` },
       stdio: "pipe",
     });
-    const [{ buildApp }, { prisma }] = await Promise.all([
+    const [{ buildApp }, { db }] = await Promise.all([
       import("./app.js"),
       import("./db.js"),
     ]);
-    disconnectDb = () => prisma.$disconnect();
+    disconnectDb = () => db.close();
     const built = await buildApp({ nodeEnv: "test" });
     app = built.app;
   });
@@ -512,7 +513,7 @@ describe("TeamPlaner API MVP E2E", () => {
     expect(cancelRes.json().event.cancelled).toBe(true);
   });
   it("edits a weekly series in place and preserves occurrence exceptions and responses", async () => {
-    const { prisma } = await import("./db.js");
+    const { db } = await import("./db.js");
     const { DateTime } = await import("luxon");
     const zone = "Europe/Berlin";
     const registered = await app.inject({
@@ -551,7 +552,7 @@ describe("TeamPlaner API MVP E2E", () => {
     expect(createdSeries.statusCode).toBe(201);
     const seriesId = createdSeries.json().series.id;
     const seriesUrl = `/series/${seriesId}`;
-    const list = () => prisma.event.findMany({ where: { seriesId }, orderBy: { startsAt: "asc" } });
+    const list = () => db.orm.Event.where({ seriesId }).orderBy((event) => event.startsAt.asc()).all();
     const originals = await list();
     const [regular, exception, manualCancellation, later] = originals;
     const localStart = (date: Date) => DateTime.fromJSDate(date, { zone });
@@ -606,12 +607,12 @@ describe("TeamPlaner API MVP E2E", () => {
       location: "New Hall",
       description: "Individual description",
     });
-    expect(await prisma.attendance.findFirst({ where: { eventId: regular.id } }))
+    expect(await db.orm.Attendance.where({ eventId: regular.id }).first())
       .toMatchObject({ status: "YES" });
 
     expect((await patch({ validUntil: localStart(updatedRegular.startsAt).toISODate() })).statusCode)
       .toBe(200);
-    expect(await prisma.event.findUnique({ where: { id: later.id } }))
+    expect(await db.orm.Event.where({ id: later.id }).first())
       .toMatchObject({ cancelled: true, cancelledBySeriesEnd: true });
     expect((await app.inject({
       method: "POST",
@@ -628,37 +629,31 @@ describe("TeamPlaner API MVP E2E", () => {
     })).statusCode).toBe(409);
 
     expect((await patch({ validUntil: null })).statusCode).toBe(200);
-    expect(await prisma.event.findUnique({ where: { id: later.id } }))
+    expect(await db.orm.Event.where({ id: later.id }).first())
       .toMatchObject({ cancelled: false, cancelledBySeriesEnd: false });
-    expect(await prisma.event.findUnique({ where: { id: manualCancellation.id } }))
+    expect(await db.orm.Event.where({ id: manualCancellation.id }).first())
       .toMatchObject({ cancelled: true, cancelledBySeriesEnd: false });
 
     // Simulate an existing exception created before occurrence weeks were stored.
-    await prisma.event.update({
-      where: { id: exception.id },
-      data: { occurrenceWeek: null, scheduleOverride: false },
-    });
+    await db.orm.Event.where({ id: exception.id }).updateFirst({ occurrenceWeek: null, scheduleOverride: false });
     const conflicted = await patch({ weekday: 5, location: "Third Hall" });
     expect(conflicted.statusCode).toBe(409);
     expect(conflicted.json().conflicts).toContainEqual(expect.objectContaining({ id: exception.id }));
-    expect(await prisma.eventSeries.findUnique({ where: { id: seriesId } }))
+    expect(await db.orm.EventSeries.where({ id: seriesId }).first())
       .toMatchObject({ location: "New Hall", weekday: 4 });
     expect((await patch({ location: "Third Hall" })).statusCode).toBe(200);
     expect((await patch({
       weekday: 5,
       occurrenceWeeks: { [exception.id]: exception.occurrenceWeek },
     })).statusCode).toBe(200);
-    expect(await prisma.event.findUnique({ where: { id: exception.id } })).toMatchObject({
+    expect(await db.orm.Event.where({ id: exception.id }).first()).toMatchObject({
       occurrenceWeek: exception.occurrenceWeek,
       startsAt: new Date(movedStart),
       location: "Third Hall",
     });
 
-    await prisma.event.update({
-      where: { id: exception.id },
-      data: { occurrenceWeek: null, scheduleOverride: true },
-    });
-    const occupiedWeek = (await prisma.event.findUnique({ where: { id: regular.id } }))!.occurrenceWeek;
+    await db.orm.Event.where({ id: exception.id }).updateFirst({ occurrenceWeek: null, scheduleOverride: true });
+    const occupiedWeek = (await db.orm.Event.where({ id: regular.id }).first())!.occurrenceWeek;
     expect((await patch({
       weekday: 6,
       occurrenceWeeks: { [exception.id]: occupiedWeek },
@@ -667,7 +662,7 @@ describe("TeamPlaner API MVP E2E", () => {
       weekday: 6,
       occurrenceWeeks: { [exception.id]: null },
     })).statusCode).toBe(200);
-    expect(await prisma.event.findUnique({ where: { id: exception.id } })).toMatchObject({
+    expect(await db.orm.Event.where({ id: exception.id }).first()).toMatchObject({
       seriesId: null,
       startsAt: new Date(movedStart),
     });

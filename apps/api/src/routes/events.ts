@@ -1,5 +1,7 @@
 import type { FastifyInstance } from "fastify";
-import type { Event, Prisma } from "@prisma/client";
+import type { Models } from "../prisma/contract.d.js";
+import type { Transaction } from "../db.js";
+type Event = Omit<Models.Event, "attendances" | "guests" | "series" | "team">;
 import {
   createEventSchema,
   createSeriesSchema,
@@ -7,7 +9,7 @@ import {
   updateSeriesSchema,
 } from "@teamplaner/shared";
 import { DateTime } from "luxon";
-import { prisma } from "../db.js";
+import { db } from "../db.js";
 import type { AppConfig } from "../env.js";
 import { makeRequireAuth } from "../auth.js";
 import { parseBody, requireTeamRole } from "../http.js";
@@ -21,12 +23,10 @@ import {
 } from "../series.js";
 import { editSeries } from "../series-edit.js";
 
-async function outsideSeriesEnd(tx: Prisma.TransactionClient, event: Event, startsAt: Date) {
+async function outsideSeriesEnd(tx: Transaction, event: Event, startsAt: Date) {
   if (!event.seriesId) return false;
-  const series = await tx.eventSeries.findUnique({
-    where: { id: event.seriesId },
-    select: { validUntil: true, timezone: true },
-  });
+  const series = await tx.orm.EventSeries.where({ id: event.seriesId })
+    .select("validUntil", "timezone").first();
   return !!series?.validUntil &&
     DateTime.fromJSDate(startsAt, { zone: series.timezone }).toISODate()! > series.validUntil;
 }
@@ -50,39 +50,23 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
     await ensureRollingEventsForTeam(teamId, config.rollingWeeks);
 
     const { from, to, includePast } = request.query;
-    const where: {
-      teamId: string;
-      startsAt?: { gte?: Date; lte?: Date };
-      endsAt?: { gte?: Date };
-    } = { teamId };
-
-    if (from || to) {
-      where.startsAt = {};
-      if (from) where.startsAt.gte = new Date(from);
-      if (to) where.startsAt.lte = new Date(to);
-    }
-
     const hasAdminDateRange = membership.role === "ADMIN" && (from || to);
-    if (includePast !== "true" && !hasAdminDateRange) {
-      // Default: events ending now or later (plus today's recent events within last 2 hours)
-      where.endsAt = { gte: new Date(Date.now() - 2 * 60 * 60 * 1000) };
-    }
+    const fromDate = from ? new Date(from) : null;
+    const toDate = to ? new Date(to) : null;
+    const lastVisibleAt = new Date(Date.now() - 2 * 60 * 60 * 1000);
 
-    const [memberCount, events] = await Promise.all([
-      prisma.membership.count({ where: { teamId } }),
-      prisma.event.findMany({
-        where,
-        orderBy: { startsAt: "asc" },
-        include: {
-          attendances: {
-            select: { userId: true, status: true, comment: true, updatedAt: true, isLate: true },
-          },
-          _count: {
-            select: { guests: true },
-          },
-        },
-      }),
+    const [members, events] = await Promise.all([
+      db.orm.Membership.where({ teamId }).select("userId").all(),
+      db.orm.Event.where({ teamId })
+        .with((events) => fromDate && events.where((event) => event.startsAt.gte(fromDate)))
+        .with((events) => toDate && events.where((event) => event.startsAt.lte(toDate)))
+        .with((events) => includePast !== "true" && !hasAdminDateRange &&
+          events.where((event) => event.endsAt.gte(lastVisibleAt)))
+        .include("attendances", (attendances) => attendances.select("userId", "status", "comment", "updatedAt", "isLate"))
+        .include("guests", (guests) => guests.count())
+        .orderBy((event) => event.startsAt.asc()).all(),
     ]);
+    const memberCount = members.length;
 
     const userId = request.authUser!.id;
     const enriched = events.map((ev) => {
@@ -108,7 +92,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
 
       const respondedCount = yesCount + noCount + maybeCount;
       const openCount = Math.max(0, memberCount - respondedCount);
-      const guestCount = ev._count.guests;
+      const guestCount = ev.guests;
       const totalConfirmed = yesCount + guestCount;
 
       return {
@@ -162,8 +146,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
         return reply.code(400).send({ error: "One-off events must start and end on the same day" });
       }
 
-      const event = await prisma.event.create({
-        data: {
+      const event = await db.orm.Event.create({
           teamId,
           type: input.type,
           title: input.title,
@@ -173,7 +156,6 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
           description: input.description ?? null,
           responseDeadline: input.responseDeadline ? new Date(input.responseDeadline) : null,
           minParticipants: input.minParticipants ?? null,
-        },
       });
 
       return reply.code(201).send({ event: { ...event, ...getEventResponseDeadline(event) } });
@@ -184,23 +166,10 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
     "/events/:eventId",
     { preHandler: requireAuth },
     async (request, reply) => {
-      const event = await prisma.event.findUnique({
-        where: { id: request.params.eventId },
-        include: {
-          team: { select: { id: true, name: true, sport: true } },
-          series: {
-            select: {
-              id: true,
-              title: true,
-              weekday: true,
-              startTime: true,
-              endTime: true,
-              validFrom: true,
-              validUntil: true,
-            },
-          },
-        },
-      });
+      const event = await db.orm.Event.where({ id: request.params.eventId })
+        .include("team", (team) => team.select("id", "name", "sport"))
+        .include("series", (series) => series.select("id", "title", "weekday", "startTime", "endTime", "validFrom", "validUntil"))
+        .first();
 
       if (!event) {
         return reply.code(404).send({ error: "Event not found" });
@@ -220,9 +189,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
     "/events/:eventId",
     { preHandler: requireAuth },
     async (request, reply) => {
-      const existing = await prisma.event.findUnique({
-        where: { id: request.params.eventId },
-      });
+      const existing = await db.orm.Event.where({ id: request.params.eventId }).first();
       if (!existing) {
         return reply.code(404).send({ error: "Event not found" });
       }
@@ -250,13 +217,13 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
 
         let scheduleOverride: boolean | undefined;
         if (current.seriesId && scheduleChanged) {
-          const series = await tx.eventSeries.findUnique({ where: { id: current.seriesId } });
+          const series = await tx.orm.EventSeries.where({ id: current.seriesId }).first();
           if (series) {
             let week = current.occurrenceWeek;
             if (!week) {
-              const relatedEvents = await tx.event.findMany({ where: { seriesId: series.id } });
+              const relatedEvents = await tx.orm.Event.where({ seriesId: series.id }).all();
               await backfillSeriesOccurrenceWeeks(tx, series, relatedEvents);
-              const resolved = await tx.event.findUnique({ where: { id: current.id } });
+              const resolved = await tx.orm.Event.where({ id: current.id }).first();
               week = resolved?.occurrenceWeek ?? null;
             }
             const regular = week ? computeOccurrenceForWeek(series, week) : null;
@@ -265,9 +232,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
           }
         }
 
-        const event = await tx.event.update({
-          where: { id: current.id },
-          data: {
+        const event = (await tx.orm.Event.where({ id: current.id }).updateFirst({
             ...(input.type !== undefined ? { type: input.type } : {}),
             ...(input.title !== undefined ? { title: input.title } : {}),
             ...(input.startsAt !== undefined ? { startsAt: nextStartsAt } : {}),
@@ -281,8 +246,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
             ...(input.minParticipants !== undefined ? { minParticipants: input.minParticipants } : {}),
             ...(input.cancelled !== undefined ? { cancelled: input.cancelled } : {}),
             ...(input.cancelled === false ? { cancelledBySeriesEnd: false } : {}),
-          },
-        });
+        })) ?? current;
 
         return { status: 200, event } as const;
       });
@@ -296,9 +260,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
     "/events/:eventId/cancel",
     { preHandler: requireAuth },
     async (request, reply) => {
-      const existing = await prisma.event.findUnique({
-        where: { id: request.params.eventId },
-      });
+      const existing = await db.orm.Event.where({ id: request.params.eventId }).first();
       if (!existing) {
         return reply.code(404).send({ error: "Event not found" });
       }
@@ -312,10 +274,8 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
         if (!cancelled && current.cancelled && await outsideSeriesEnd(tx, current, current.startsAt)) {
           return { status: 409, error: "Extend the series to restore this event" } as const;
         }
-        const event = await tx.event.update({
-          where: { id: current.id },
-          data: { cancelled, ...(!cancelled ? { cancelledBySeriesEnd: false } : {}) },
-        });
+        const event = (await tx.orm.Event.where({ id: current.id })
+          .updateFirst({ cancelled, ...(!cancelled ? { cancelledBySeriesEnd: false } : {}) })) ?? current;
         return { status: 200, event } as const;
       });
       if (!result) return reply.code(404).send({ error: "Event not found" });
@@ -332,10 +292,8 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       const membership = await requireTeamRole(request, reply, teamId);
       if (!membership) return;
 
-      const series = await prisma.eventSeries.findMany({
-        where: { teamId },
-        orderBy: [{ weekday: "asc" }, { startTime: "asc" }],
-      });
+      const series = await db.orm.EventSeries.where({ teamId })
+        .orderBy((item) => item.weekday.asc()).orderBy((item) => item.startTime.asc()).all();
 
       return { series };
     }
@@ -352,8 +310,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       const input = parseBody(createSeriesSchema, request.body, reply);
       if (!input) return;
 
-      const series = await prisma.eventSeries.create({
-        data: {
+      const series = await db.orm.EventSeries.create({
           teamId,
           title: input.title,
           type: input.type,
@@ -368,7 +325,6 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
           validUntil: input.validUntil ?? null,
           timezone: input.timezone,
           createdById: request.authUser!.id,
-        },
       });
 
       const createdCount = await materializeSeriesEvents(series.id, config.rollingWeeks);
@@ -381,9 +337,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
     "/series/:seriesId",
     { preHandler: requireAuth },
     async (request, reply) => {
-      const existing = await prisma.eventSeries.findUnique({
-        where: { id: request.params.seriesId },
-      });
+      const existing = await db.orm.EventSeries.where({ id: request.params.seriesId }).first();
       if (!existing) {
         return reply.code(404).send({ error: "Event series not found" });
       }
@@ -407,10 +361,8 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
     "/events/:eventId/ics",
     { preHandler: requireAuth },
     async (request, reply) => {
-      const event = await prisma.event.findUnique({
-        where: { id: request.params.eventId },
-        include: { team: { select: { name: true } } },
-      });
+      const event = await db.orm.Event.where({ id: request.params.eventId })
+        .include("team", (team) => team.select("name")).first();
       if (!event) {
         return reply.code(404).send({ error: "Event not found" });
       }
@@ -432,7 +384,7 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
         `DTSTAMP:${fmt(new Date())}`,
         `DTSTART:${fmt(event.startsAt)}`,
         `DTEND:${fmt(event.endsAt)}`,
-        `SUMMARY:${escapeIcs(`[${event.team.name}] ${event.title}`)}`,
+        `SUMMARY:${escapeIcs(`[${event.team!.name}] ${event.title}`)}`,
         ...(event.location ? [`LOCATION:${escapeIcs(event.location)}`] : []),
         ...(event.description ? [`DESCRIPTION:${escapeIcs(event.description)}`] : []),
         ...(event.cancelled ? ["STATUS:CANCELLED"] : ["STATUS:CONFIRMED"]),

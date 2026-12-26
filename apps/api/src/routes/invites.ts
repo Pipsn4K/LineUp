@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { createInviteSchema } from "@teamplaner/shared";
-import { prisma } from "../db.js";
+import { db } from "../db.js";
 import type { AppConfig } from "../env.js";
 import { generateOpaqueToken, makeRequireAuth } from "../auth.js";
 import { parseBody, requireTeamRole } from "../http.js";
@@ -45,14 +45,12 @@ export async function registerInviteRoutes(app: FastifyInstance, config: AppConf
       }
 
       const token = generateOpaqueToken(24);
-      const invite = await prisma.inviteLink.create({
-        data: {
+      const invite = await db.orm.InviteLink.create({
           teamId,
           token,
           createdById: request.authUser!.id,
           expiresAt,
           maxUses: input.maxUses ?? null,
-        },
       });
 
       return reply.code(201).send({ invite });
@@ -67,13 +65,9 @@ export async function registerInviteRoutes(app: FastifyInstance, config: AppConf
       const membership = await requireTeamRole(request, reply, teamId, "ADMIN");
       if (!membership) return;
 
-      const invites = await prisma.inviteLink.findMany({
-        where: { teamId },
-        orderBy: { createdAt: "desc" },
-        include: {
-          createdBy: { select: { id: true, displayName: true } },
-        },
-      });
+      const invites = await db.orm.InviteLink.where({ teamId })
+        .include("createdBy", (user) => user.select("id", "displayName"))
+        .orderBy((invite) => invite.createdAt.desc()).all();
 
       return {
         invites: invites.map((inv) => ({
@@ -92,17 +86,13 @@ export async function registerInviteRoutes(app: FastifyInstance, config: AppConf
       const membership = await requireTeamRole(request, reply, teamId, "ADMIN");
       if (!membership) return;
 
-      const invite = await prisma.inviteLink.findFirst({
-        where: { id: inviteId, teamId },
-      });
+      const invite = await db.orm.InviteLink.where({ id: inviteId, teamId }).first();
       if (!invite) {
         return reply.code(404).send({ error: "Invite link not found" });
       }
 
-      const updated = await prisma.inviteLink.update({
-        where: { id: invite.id },
-        data: { revokedAt: invite.revokedAt ?? new Date() },
-      });
+      const updated = await db.orm.InviteLink.where({ id: invite.id })
+        .updateFirst({ revokedAt: invite.revokedAt ?? new Date() });
 
       return { invite: updated };
     }
@@ -110,21 +100,12 @@ export async function registerInviteRoutes(app: FastifyInstance, config: AppConf
 
   // Public preview without authentication
   app.get<{ Params: { token: string } }>("/invites/:token", async (request, reply) => {
-    const invite = await prisma.inviteLink.findUnique({
-      where: { token: request.params.token },
-      include: {
-        team: {
-          select: {
-            id: true,
-            name: true,
-            sport: true,
-            _count: { select: { memberships: true } },
-          },
-        },
-      },
-    });
+    const invite = await db.orm.InviteLink.where({ token: request.params.token })
+      .include("team", (team) => team.select("id", "name", "sport")
+        .include("memberships", (memberships) => memberships.count()))
+      .first();
 
-    if (!invite) {
+    if (!invite || !invite.team) {
       return reply.code(404).send({ error: "Invite link not found" });
     }
 
@@ -135,7 +116,7 @@ export async function registerInviteRoutes(app: FastifyInstance, config: AppConf
         teamId: invite.team.id,
         teamName: invite.team.name,
         sport: invite.team.sport,
-        memberCount: invite.team._count.memberships,
+        memberCount: invite.team.memberships,
         expiresAt: invite.expiresAt,
         valid: status.valid,
         reason: status.reason ?? null,
@@ -158,20 +139,14 @@ export async function registerInviteRoutes(app: FastifyInstance, config: AppConf
       const userId = request.authUser!.id;
       const token = request.params.token;
 
-      const invite = await prisma.inviteLink.findUnique({
-        where: { token },
-        include: {
-          team: { select: { id: true, name: true, sport: true } },
-        },
-      });
+      const invite = await db.orm.InviteLink.where({ token })
+        .include("team", (team) => team.select("id", "name", "sport")).first();
 
-      if (!invite) {
+      if (!invite || !invite.team) {
         return reply.code(404).send({ error: "Invite link not found" });
       }
 
-      const existingMembership = await prisma.membership.findUnique({
-        where: { userId_teamId: { userId, teamId: invite.teamId } },
-      });
+      const existingMembership = await db.orm.Membership.where({ userId, teamId: invite.teamId }).first();
 
       if (existingMembership) {
         return {
@@ -188,25 +163,20 @@ export async function registerInviteRoutes(app: FastifyInstance, config: AppConf
         return reply.code(400).send({ error: status.reason ?? "Invite link is no longer valid" });
       }
 
-      const membership = await prisma.$transaction(async (tx) => {
-        const freshInvite = await tx.inviteLink.findUniqueOrThrow({ where: { id: invite.id } });
+      const membership = await db.transaction(async (tx) => {
+        const freshInvite = await tx.orm.InviteLink.where({ id: invite.id }).firstOrThrow();
         const freshStatus = evaluateInviteStatus(freshInvite);
         if (!freshStatus.valid) {
           throw new Error(freshStatus.reason ?? "Invite link is no longer valid");
         }
 
-        const created = await tx.membership.create({
-          data: {
+        const created = await tx.orm.Membership.create({
             userId,
             teamId: invite.teamId,
             role: "MEMBER",
-          },
         });
 
-        await tx.inviteLink.update({
-          where: { id: invite.id },
-          data: { usesCount: { increment: 1 } },
-        });
+        await tx.orm.InviteLink.where({ id: invite.id }).updateFirst({ usesCount: freshInvite.usesCount + 1 });
 
         return created;
       });

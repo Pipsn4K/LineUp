@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import { prisma } from "./db.js";
+import { db } from "./db.js";
 import { hashPassword } from "./auth.js";
 import { materializeSeriesEvents } from "./series.js";
 
@@ -17,51 +17,41 @@ async function seed() {
 
   const users = [];
   for (const u of usersData) {
-    const user = await prisma.user.upsert({
-      where: { email: u.email },
+    const user = await db.orm.User.where({ email: u.email }).upsert({
       update: { displayName: u.displayName },
       create: {
         email: u.email,
         displayName: u.displayName,
         passwordHash: demoPasswordHash,
       },
+      conflictOn: ["email"],
     });
     users.push(user);
   }
 
   const [lena, marco, sophie, jonas] = users;
 
-  const existingTeam = await prisma.team.findFirst({
-    where: { name: "VC Smash Mixed 1" },
-  });
+  const existingTeam = await db.orm.Team.where({ name: "VC Smash Mixed 1" }).first();
 
   if (existingTeam) {
     console.log("Seed data already exists, skipping creation.");
     return;
   }
 
-  const team = await prisma.team.create({
-    data: {
+  const team = await db.orm.Team.create({
       name: "VC Smash Mixed 1",
       sport: "volleyball",
       createdById: lena.id,
-      memberships: {
-        create: [
-          { userId: lena.id, role: "ADMIN" },
-          { userId: marco.id, role: "MEMBER" },
-          { userId: sophie.id, role: "MEMBER" },
-          { userId: jonas.id, role: "MEMBER" },
-        ],
-      },
-    },
   });
+  for (const [user, role] of [[lena, "ADMIN"], [marco, "MEMBER"], [sophie, "MEMBER"], [jonas, "MEMBER"]] as const) {
+    await db.orm.Membership.create({ userId: user.id, teamId: team.id, role });
+  }
 
   const nowBerlin = DateTime.now().setZone("Europe/Berlin");
   const validFrom = nowBerlin.toISODate()!;
 
   // Weekly training series (Tuesday 19:30-21:30)
-  const series = await prisma.eventSeries.create({
-    data: {
+  const series = await db.orm.EventSeries.create({
       teamId: team.id,
       title: "Tuesday Hall Training",
       type: "TRAINING",
@@ -74,7 +64,6 @@ async function seed() {
       validFrom,
       timezone: "Europe/Berlin",
       createdById: lena.id,
-    },
   });
   await materializeSeriesEvents(series.id, 10);
 
@@ -83,8 +72,7 @@ async function seed() {
     .plus({ days: ((6 - nowBerlin.weekday + 7) % 7) || 7 })
     .set({ hour: 15, minute: 0, second: 0, millisecond: 0 });
 
-  const matchEvent = await prisma.event.create({
-    data: {
+  const matchEvent = await db.orm.Event.create({
       teamId: team.id,
       type: "MATCH",
       title: "League Matchday vs. TSV Netzroller",
@@ -94,12 +82,10 @@ async function seed() {
       description: "Meeting point 14:15 in front of the hall. Blue jerseys.",
       minParticipants: 6,
       responseDeadline: nextSaturday.minus({ days: 2 }).toJSDate(),
-    },
   });
 
   const cupDate = nextSaturday.plus({ weeks: 2 }).set({ hour: 11, minute: 0 });
-  await prisma.event.create({
-    data: {
+  await db.orm.Event.create({
       teamId: team.id,
       type: "CUP",
       title: "Regional Cup Quarterfinal",
@@ -108,25 +94,20 @@ async function seed() {
       location: "City Arena South",
       description: "Knockout round! Please respond early so we can plan subs.",
       minParticipants: 6,
-    },
   });
 
   // Add sample attendances & guest player on the match
-  await prisma.attendance.createMany({
-    data: [
+  for (const attendance of [
       { eventId: matchEvent.id, userId: lena.id, status: "YES", comment: "Bringing jerseys & balls" },
       { eventId: matchEvent.id, userId: marco.id, status: "YES" },
       { eventId: matchEvent.id, userId: sophie.id, status: "MAYBE", comment: "Depends on train" },
-    ],
-  });
+    ] as const) await db.orm.Attendance.create(attendance);
 
-  await prisma.guestPlayer.create({
-    data: {
+  await db.orm.GuestPlayer.create({
       eventId: matchEvent.id,
       name: "Tobi (Guest Setter)",
       note: "From Mixed 2, helps out if needed",
       addedById: lena.id,
-    },
   });
 
   console.log("Seeded demo team 'VC Smash Mixed 1' and 4 users (password: volleyball123).");
@@ -138,5 +119,5 @@ seed()
     process.exit(1);
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await db.close();
   });

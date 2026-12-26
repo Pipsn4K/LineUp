@@ -1,9 +1,8 @@
-import { Prisma } from "@prisma/client";
 import { MAX_TEAM_LOGO_BYTES, TEAM_LOGO_CONTENT_TYPES } from "@teamplaner/shared";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
 import { makeRequireAuth } from "../auth.js";
-import { prisma } from "../db.js";
+import { db } from "../db.js";
 import type { AppConfig } from "../env.js";
 import { requireTeamRole } from "../http.js";
 
@@ -33,7 +32,7 @@ export async function registerTeamLogoRoutes(app: FastifyInstance, config: AppCo
     const { teamId } = request.params;
     if (!(await requireTeamRole(request, reply, teamId))) return;
 
-    const logo = await prisma.teamLogo.findUnique({ where: { teamId } });
+    const logo = await db.orm.TeamLogo.where({ teamId }).first();
     if (!logo) return reply.code(404).send({ error: "Team logo not found" });
 
     return reply
@@ -68,21 +67,17 @@ export async function registerTeamLogoRoutes(app: FastifyInstance, config: AppCo
       }
 
       const logo = { contentType, image: new Uint8Array(image) };
-      try {
-        await prisma.team.update({
-          where: {
-            id: teamId,
-            memberships: { some: { userId: membership.userId, role: "ADMIN" } },
-          },
-          data: { logo: { upsert: { create: logo, update: logo } } },
-          select: { id: true },
+      const saved = await db.transaction(async (tx) => {
+        const freshMembership = await tx.orm.Membership.where({ userId: membership.userId, teamId }).first();
+        if (freshMembership?.role !== "ADMIN") return false;
+        await tx.orm.TeamLogo.upsert({
+          create: { teamId, ...logo },
+          update: logo,
+          conflictOn: ["teamId"],
         });
-      } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
-          return reply.code(403).send({ error: "Admin role required" });
-        }
-        throw error;
-      }
+        return true;
+      });
+      if (!saved) return reply.code(403).send({ error: "Admin role required" });
 
       return reply.code(204).send();
     }
@@ -93,9 +88,7 @@ export async function registerTeamLogoRoutes(app: FastifyInstance, config: AppCo
     const membership = await requireTeamRole(request, reply, teamId, "ADMIN");
     if (!membership) return;
 
-    await prisma.teamLogo.deleteMany({
-      where: { teamId, team: { memberships: { some: { userId: membership.userId, role: "ADMIN" } } } },
-    });
+    await db.orm.TeamLogo.where({ teamId }).deleteFirst();
     return reply.code(204).send();
   });
 }

@@ -5,7 +5,7 @@ import {
   registerSchema,
   updateProfileSchema,
 } from "@teamplaner/shared";
-import { prisma } from "../db.js";
+import { db } from "../db.js";
 import type { AppConfig } from "../env.js";
 import {
   clearRefreshCookie,
@@ -19,13 +19,7 @@ import {
 } from "../auth.js";
 import { parseBody } from "../http.js";
 
-const publicUserSelect = {
-  id: true,
-  email: true,
-  displayName: true,
-  playerPosition: true,
-  createdAt: true,
-} as const;
+const publicUserFields = ["id", "email", "displayName", "playerPosition", "createdAt"] as const;
 
 export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig) {
   const requireAuth = makeRequireAuth(config);
@@ -44,20 +38,17 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
     if (!input) return;
 
     const emailNormalized = input.email.toLowerCase();
-    const existing = await prisma.user.findUnique({ where: { email: emailNormalized } });
+    const existing = await db.orm.User.where({ email: emailNormalized }).first();
     if (existing) {
       return reply.code(409).send({ error: "An account with this email already exists" });
     }
 
     const passwordHash = await hashPassword(input.password);
-    const user = await prisma.user.create({
-      data: {
-        email: emailNormalized,
-        passwordHash,
-        displayName: input.displayName,
-        playerPosition: input.playerPosition,
-      },
-      select: publicUserSelect,
+    const user = await db.orm.User.select(...publicUserFields).create({
+      email: emailNormalized,
+      passwordHash,
+      displayName: input.displayName,
+      playerPosition: input.playerPosition,
     });
 
     const accessToken = await signAccessToken(user, config.jwtAccessSecret);
@@ -72,7 +63,7 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
     if (!input) return;
 
     const emailNormalized = input.email.toLowerCase();
-    const user = await prisma.user.findUnique({ where: { email: emailNormalized } });
+    const user = await db.orm.User.where({ email: emailNormalized }).first();
     if (!user) {
       return reply.code(401).send({ error: "Invalid email or password" });
     }
@@ -108,25 +99,17 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
       return reply.code(401).send({ error: "Refresh token missing" });
     }
 
-    const record = await prisma.refreshToken.findUnique({
-      where: { tokenHash: hashToken(rawToken) },
-      include: {
-        user: {
-          select: publicUserSelect,
-        },
-      },
-    });
+    const record = await db.orm.RefreshToken.where({ tokenHash: hashToken(rawToken) })
+      .include("user", (user) => user.select(...publicUserFields))
+      .first();
 
-    if (!record || record.revokedAt || record.expiresAt <= new Date()) {
+    if (!record || !record.user || record.revokedAt || record.expiresAt <= new Date()) {
       clearRefreshCookie(reply, config);
       return reply.code(401).send({ error: "Refresh token is invalid or expired" });
     }
 
     // Rotate refresh token
-    await prisma.refreshToken.update({
-      where: { id: record.id },
-      data: { revokedAt: new Date() },
-    });
+    await db.orm.RefreshToken.where({ id: record.id }).updateFirst({ revokedAt: new Date() });
 
     const newRefreshToken = await createRefreshTokenRecord(record.user.id);
     const accessToken = await signAccessToken(record.user, config.jwtAccessSecret);
@@ -147,10 +130,8 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
     const rawToken = request.cookies?.tp_refresh || bodyToken;
 
     if (rawToken) {
-      await prisma.refreshToken.updateMany({
-        where: { tokenHash: hashToken(rawToken), revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      await db.orm.RefreshToken.where({ tokenHash: hashToken(rawToken), revokedAt: null })
+        .updateAll({ revokedAt: new Date() });
     }
 
     clearRefreshCookie(reply, config);
@@ -158,10 +139,8 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
   });
 
   app.get("/me", { preHandler: requireAuth }, async (request) => {
-    const user = await prisma.user.findUniqueOrThrow({
-      where: { id: request.authUser!.id },
-      select: publicUserSelect,
-    });
+    const user = await db.orm.User.where({ id: request.authUser!.id })
+      .select(...publicUserFields).firstOrThrow();
     return { user };
   });
 
@@ -169,11 +148,8 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
     const input = parseBody(updateProfileSchema, request.body, reply);
     if (!input) return;
 
-    const user = await prisma.user.update({
-      where: { id: request.authUser!.id },
-      data: input,
-      select: publicUserSelect,
-    });
+    const user = await db.orm.User.where({ id: request.authUser!.id })
+      .select(...publicUserFields).updateFirst(input);
     return { user };
   });
 
@@ -181,9 +157,7 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
     const input = parseBody(changePasswordSchema, request.body, reply);
     if (!input) return;
 
-    const user = await prisma.user.findUniqueOrThrow({
-      where: { id: request.authUser!.id },
-    });
+    const user = await db.orm.User.where({ id: request.authUser!.id }).firstOrThrow();
 
     const valid = await verifyPassword(user.passwordHash, input.currentPassword);
     if (!valid) {
@@ -191,10 +165,7 @@ export async function registerAuthRoutes(app: FastifyInstance, config: AppConfig
     }
 
     const passwordHash = await hashPassword(input.newPassword);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash },
-    });
+    await db.orm.User.where({ id: user.id }).updateFirst({ passwordHash });
 
     return { ok: true };
   });

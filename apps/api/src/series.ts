@@ -1,6 +1,9 @@
-import type { Event, EventSeries, Prisma } from "@prisma/client";
+import type { Models } from "./prisma/contract.d.js";
+import type { Transaction } from "./db.js";
+type Event = Omit<Models.Event, "attendances" | "guests" | "series" | "team">;
+type EventSeries = Omit<Models.EventSeries, "events" | "team" | "createdBy">;
 import { DateTime } from "luxon";
-import { prisma } from "./db.js";
+import { db } from "./db.js";
 
 type SeriesSchedule = Pick<EventSeries, "weekday" | "startTime" | "endTime" | "timezone">;
 type SeriesEventSchedule = Pick<Event, "id" | "occurrenceWeek" | "scheduleOverride" | "startsAt" | "endsAt">;
@@ -69,22 +72,16 @@ export function computeSeriesOccurrences(params: SeriesSchedule & {
   return results;
 }
 
-export function withSeriesTransaction<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  return prisma.$transaction(async (tx) => {
-    // SQLite allows a single writer. Reserve the write transaction before any
-    // reads so generation and series edits never make decisions on stale rows.
-    await tx.$executeRaw`UPDATE event_series SET id = id WHERE 0`;
-    return work(tx);
-  });
+export function withSeriesTransaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
+  return db.transaction(work);
 }
 
 export function updateEventWithCurrentState<T>(
   existing: Event,
-  update: (tx: Prisma.TransactionClient, event: Event) => Promise<T>,
+  update: (tx: Transaction, event: Event) => Promise<T>,
 ) {
-  if (!existing.seriesId) return update(prisma, existing);
   return withSeriesTransaction(async (tx) => {
-    const event = await tx.event.findUnique({ where: { id: existing.id } });
+    const event = await tx.orm.Event.where({ id: existing.id }).first();
     return event ? update(tx, event) : null;
   });
 }
@@ -102,7 +99,7 @@ export function getEventResponseDeadline(
 }
 
 export async function backfillSeriesOccurrenceWeeks<T extends SeriesEventSchedule>(
-  tx: Prisma.TransactionClient,
+  tx: Transaction,
   series: SeriesSchedule,
   events: T[],
 ): Promise<T[]> {
@@ -135,7 +132,7 @@ export async function backfillSeriesOccurrenceWeeks<T extends SeriesEventSchedul
   for (const event of candidates) {
     const week = weeksByEvent.get(event.id);
     if (week) {
-      await tx.event.update({ where: { id: event.id }, data: { occurrenceWeek: week } });
+      await tx.orm.Event.where({ id: event.id }).updateFirst({ occurrenceWeek: week });
     } else {
       unresolvedIds.push(event.id);
     }
@@ -144,10 +141,8 @@ export async function backfillSeriesOccurrenceWeeks<T extends SeriesEventSchedul
   // Classify ambiguous rows permanently so a later recipe edit cannot make a
   // previously moved legacy event appear to match the recurrence.
   if (unresolvedIds.length > 0) {
-    await tx.event.updateMany({
-      where: { id: { in: unresolvedIds } },
-      data: { scheduleOverride: true },
-    });
+    await tx.orm.Event.where((event) => event.id.in(unresolvedIds))
+      .updateAll({ scheduleOverride: true });
   }
 
   const unresolved = new Set(unresolvedIds);
@@ -159,19 +154,16 @@ export async function backfillSeriesOccurrenceWeeks<T extends SeriesEventSchedul
 }
 
 export async function materializeSeriesEventsInTransaction(
-  tx: Prisma.TransactionClient,
+  tx: Transaction,
   seriesId: string,
   rollingWeeks = 10,
   now = new Date(),
 ): Promise<number> {
-  const series = await tx.eventSeries.findUnique({
-    where: { id: seriesId },
-    include: {
-      events: {
-        select: { id: true, occurrenceWeek: true, scheduleOverride: true, startsAt: true, endsAt: true },
-      },
-    },
-  });
+  const series = await tx.orm.EventSeries.where({ id: seriesId })
+    .include("events", (events) => events.select(
+      "id", "occurrenceWeek", "scheduleOverride", "startsAt", "endsAt",
+    ))
+    .first();
   if (!series) return 0;
 
   const events = await backfillSeriesOccurrenceWeeks(tx, series, series.events);
@@ -196,8 +188,8 @@ export async function materializeSeriesEventsInTransaction(
   );
   if (toCreate.length === 0) return 0;
 
-  const result = await tx.event.createMany({
-    data: toCreate.map((occurrence) => ({
+  for (const occurrence of toCreate) {
+    await tx.orm.Event.create({
       ...occurrence,
       teamId: series.teamId,
       seriesId: series.id,
@@ -207,9 +199,9 @@ export async function materializeSeriesEventsInTransaction(
       description: series.description,
       minParticipants: series.minParticipants,
       responseDeadlineHours: series.responseDeadlineHours,
-    })),
-  });
-  return result.count;
+    });
+  }
+  return toCreate.length;
 }
 
 export function materializeSeriesEvents(
@@ -221,19 +213,14 @@ export function materializeSeriesEvents(
 }
 
 export async function ensureRollingEventsForTeam(teamId: string, rollingWeeks = 10): Promise<void> {
-  const seriesList = await prisma.eventSeries.findMany({
-    where: { teamId },
-    select: { id: true },
-  });
+  const seriesList = await db.orm.EventSeries.where({ teamId }).select("id").all();
   for (const s of seriesList) {
     await materializeSeriesEvents(s.id, rollingWeeks);
   }
 }
 
 export async function ensureRollingEventsForAllSeries(rollingWeeks = 10): Promise<number> {
-  const seriesList = await prisma.eventSeries.findMany({
-    select: { id: true },
-  });
+  const seriesList = await db.orm.EventSeries.select("id").all();
   let created = 0;
   for (const s of seriesList) {
     created += await materializeSeriesEvents(s.id, rollingWeeks);

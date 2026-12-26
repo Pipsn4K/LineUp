@@ -1,3 +1,2 @@
-import { PrismaClient } from "@prisma/client";
-
-export const prisma = new PrismaClient();
+export { db } from "./prisma/db.js";
+export type { Transaction } from "./prisma/db.js";

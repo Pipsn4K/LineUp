@@ -1,4 +1,7 @@
-import type { Event, EventSeries, Prisma } from "@prisma/client";
+import type { Models } from "./prisma/contract.d.js";
+import type { Transaction } from "./db.js";
+type Event = Omit<Models.Event, "attendances" | "guests" | "series" | "team">;
+type EventSeries = Omit<Models.EventSeries, "events" | "team" | "createdBy">;
 import type { UpdateSeriesInput } from "@teamplaner/shared";
 import { DateTime } from "luxon";
 import {
@@ -57,7 +60,7 @@ export function editSeries(
   rollingWeeks: number,
 ) {
   return withSeriesTransaction(async (tx) => {
-    const existing = await tx.eventSeries.findUnique({ where: { id: seriesId } });
+    const existing = await tx.orm.EventSeries.where({ id: seriesId }).first();
     if (!existing) return { status: 404, error: "Event series not found" } as const;
 
     const { occurrenceWeeks = {}, ...fields } = input;
@@ -96,11 +99,10 @@ export function editSeries(
       next.startTime !== existing.startTime || next.endTime !== existing.endTime;
     const scheduleChanged = datesChanged || next.validUntil !== existing.validUntil;
     const now = new Date();
-    const upcoming = { seriesId, startsAt: { gte: now } };
     let events: Event[] = [];
 
     if (scheduleChanged) {
-      const currentEvents = await tx.event.findMany({ where: { seriesId } });
+      const currentEvents = await tx.orm.Event.where({ seriesId }).all();
       const allEvents = await backfillSeriesOccurrenceWeeks(tx, existing, currentEvents);
       events = allEvents.filter((event) => event.startsAt >= now);
       const unassigned = events.filter((event) => !event.occurrenceWeek);
@@ -129,29 +131,26 @@ export function editSeries(
       for (const event of unassigned) {
         const week = occurrenceWeeks[event.id];
         if (week === null) {
-          await tx.event.update({
-            where: { id: event.id },
-            data: {
+          await tx.orm.Event.where({ id: event.id }).updateFirst({
               seriesId: null,
               responseDeadlineHours: null,
               scheduleOverride: false,
               cancelledBySeriesEnd: false,
-            },
           });
           detachedIds.add(event.id);
         } else {
           event.occurrenceWeek = week;
           event.scheduleOverride = true;
-          await tx.event.update({
-            where: { id: event.id },
-            data: { occurrenceWeek: week, scheduleOverride: true },
-          });
+          await tx.orm.Event.where({ id: event.id }).updateFirst({ occurrenceWeek: week, scheduleOverride: true });
         }
       }
       events = events.filter((event) => !detachedIds.has(event.id));
     }
 
-    const changes: Prisma.EventSeriesUpdateInput = {
+    const changes: Partial<Pick<EventSeries,
+      "title" | "type" | "location" | "description" | "minParticipants" | "responseDeadlineHours" |
+      "weekday" | "startTime" | "endTime" | "validUntil"
+    >> = {
       ...metadata,
       ...(scheduleChanged
         ? {
@@ -163,18 +162,16 @@ export function editSeries(
         : {}),
     };
     const series = Object.keys(changes).length
-      ? await tx.eventSeries.update({ where: { id: seriesId }, data: changes })
+      ? await tx.orm.EventSeries.where({ id: seriesId }).updateFirst(changes)
       : existing;
+    if (!series) return { status: 404, error: "Event series not found" } as const;
 
     if (Object.keys(metadata).length > 0) {
-      await tx.event.updateMany({ where: upcoming, data: metadata });
+      await tx.orm.Event.where({ seriesId }).where((event) => event.startsAt.gte(now)).updateAll(metadata);
     }
     if (scheduleChanged) {
       for (const event of events) {
-        await tx.event.update({
-          where: { id: event.id },
-          data: eventScheduleUpdate(event, series, now, datesChanged),
-        });
+        await tx.orm.Event.where({ id: event.id }).updateFirst(eventScheduleUpdate(event, series, now, datesChanged));
       }
       await materializeSeriesEventsInTransaction(tx, seriesId, rollingWeeks, now);
     }
