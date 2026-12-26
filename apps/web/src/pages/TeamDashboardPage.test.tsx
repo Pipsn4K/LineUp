@@ -64,17 +64,19 @@ function renderDashboard(role: "ADMIN" | "MEMBER") {
 }
 
 it("lets admins switch time ranges and combine them with the one-off filter", async () => {
-  renderDashboard("ADMIN");
+  const getTeamEvents = renderDashboard("ADMIN");
   await screen.findByRole("heading", { name: "Weekly training" });
-  expect(screen.getByRole("button", { name: "Upcoming", pressed: true })).toBeTruthy();
-  const filter = screen.getByRole("button", { name: "One-off Events Only", pressed: false });
+  const upcomingFilter = screen.getByRole("button", { name: "Upcoming", pressed: true });
+  expect(getTeamEvents).toHaveBeenLastCalledWith("team-1", false);
+  const filter = screen.getByRole("button", { name: "Events only", pressed: false });
   fireEvent.click(filter);
   expect(filter.getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByText("0 events")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "No one-off events in this view" })).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "All Events" }));
+  fireEvent.click(upcomingFilter);
   await screen.findByRole("heading", { name: "Past match" });
+  expect(upcomingFilter.getAttribute("aria-pressed")).toBe("false");
   expect(screen.getByText("1 event")).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Weekly training" })).toBeNull();
 
@@ -82,17 +84,26 @@ it("lets admins switch time ranges and combine them with the one-off filter", as
   expect(filter.getAttribute("aria-pressed")).toBe("false");
   expect(screen.getByText("2 events")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Weekly training" })).toBeTruthy();
+
+  fireEvent.click(upcomingFilter);
+  await screen.findByText("1 event");
+  expect(upcomingFilter.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("heading", { name: "Past match" })).toBeNull();
 });
 
-it("shows members the upcoming view and keeps the one-off filter available", async () => {
+it("lets members include past events and filter for one-off events", async () => {
   const getTeamEvents = renderDashboard("MEMBER");
   await screen.findByRole("heading", { name: "Weekly training" });
 
   expect(getTeamEvents).toHaveBeenCalledWith("team-1", false);
-  expect(screen.getByText("Upcoming")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "All Events" })).toBeNull();
+  const upcomingFilter = screen.getByRole("button", { name: "Upcoming", pressed: true });
   expect(screen.queryByRole("heading", { name: "Past match" })).toBeNull();
 
-  fireEvent.click(screen.getByRole("button", { name: "One-off Events Only", pressed: false }));
+  fireEvent.click(screen.getByRole("button", { name: "Events only", pressed: false }));
   expect(screen.getByRole("heading", { name: "No one-off events in this view" })).toBeTruthy();
+
+  fireEvent.click(upcomingFilter);
+  await screen.findByRole("heading", { name: "Past match" });
+  expect(getTeamEvents).toHaveBeenLastCalledWith("team-1", true);
+  expect(upcomingFilter.getAttribute("aria-pressed")).toBe("false");
 });

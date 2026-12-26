@@ -21,6 +21,9 @@ import { EventLocation } from "../components/EventLocation";
 import { TeamLogo } from "../components/TeamLogo";
 import { useTranslation } from "../i18n/translations";
 
+const filterButtonClassName =
+  "inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 aria-pressed:border-court-500 aria-pressed:bg-court-50 aria-pressed:text-court-700 aria-pressed:hover:bg-court-100";
+
 export function TeamDashboardPage() {
   const { language, t } = useTranslation();
   const { teamId } = useParams<{ teamId: string }>();
@@ -33,7 +36,7 @@ export function TeamDashboardPage() {
   const [updatingEventId, setUpdatingEventId] = useState<string | null>(null);
 
   const isAdmin = team?.id === teamId && team?.role === "ADMIN";
-  const includePast = isAdmin && historyTeamId === teamId;
+  const includePast = teamId !== undefined && historyTeamId === teamId;
 
   const loadData = useCallback(async () => {
     if (!teamId) return;
@@ -116,15 +119,15 @@ export function TeamDashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to={`/teams/${team.id}/manage`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <Settings className="h-4 w-4" />
-            {isAdmin ? t.teamDashboard.manageAndInvites : t.teamDashboard.members}
+            {isAdmin ? t.teamDashboard.manage : t.teamDashboard.members}
           </Link>
           {isAdmin && (
             <Link
               to={`/teams/${team.id}/events/new`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-court-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-court-700"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-court-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-court-700"
             >
               <Plus className="h-4 w-4" />
               {t.teamDashboard.newEvent}
@@ -141,41 +144,20 @@ export function TeamDashboardPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap items-center gap-2">
-          {isAdmin ? (
-            <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
-              <button
-                type="button"
-                aria-pressed={!includePast}
-                onClick={() => setHistoryTeamId(undefined)}
-                className={`rounded-lg px-3 py-1.5 transition ${
-                  !includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
-                }`}
-              >
-                {t.teamDashboard.upcoming}
-              </button>
-              <button
-                type="button"
-                aria-pressed={includePast}
-                onClick={() => setHistoryTeamId(teamId)}
-                className={`rounded-lg px-3 py-1.5 transition ${
-                  includePast ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
-                }`}
-              >
-                {t.teamDashboard.allEvents}
-              </button>
-            </div>
-          ) : (
-            <span className="text-xs font-semibold text-slate-700">{t.teamDashboard.upcoming}</span>
-          )}
+          <button
+            type="button"
+            aria-pressed={!includePast}
+            onClick={() => setHistoryTeamId(includePast ? undefined : teamId)}
+            className={filterButtonClassName}
+          >
+            <ListFilter aria-hidden="true" className="h-4 w-4" />
+            {t.teamDashboard.upcoming}
+          </button>
           <button
             type="button"
             aria-pressed={oneOffOnly}
             onClick={() => setOneOffOnly((enabled) => !enabled)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-              oneOffOnly
-                ? "border-court-500 bg-court-50 text-court-700 hover:bg-court-100"
-                : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
+            className={filterButtonClassName}
           >
             <ListFilter aria-hidden="true" className="h-4 w-4" />
             {t.teamDashboard.oneOffOnly}

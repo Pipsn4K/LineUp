@@ -62,7 +62,8 @@ export async function registerEventRoutes(app: FastifyInstance, config: AppConfi
       if (to) where.startsAt.lte = new Date(to);
     }
 
-    if (membership.role !== "ADMIN" || (!from && !to && includePast !== "true")) {
+    const hasAdminDateRange = membership.role === "ADMIN" && (from || to);
+    if (includePast !== "true" && !hasAdminDateRange) {
       // Default: events ending now or later (plus today's recent events within last 2 hours)
       where.endsAt = { gte: new Date(Date.now() - 2 * 60 * 60 * 1000) };
     }
