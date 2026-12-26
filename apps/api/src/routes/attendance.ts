@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { createGuestSchema, upsertAttendanceSchema, type PlayerPosition } from "@teamplaner/shared";
-import { prisma } from "../db.js";
+import { db } from "../db.js";
 import type { AppConfig } from "../env.js";
 import { makeRequireAuth } from "../auth.js";
 import { parseBody, requireTeamRole } from "../http.js";
@@ -13,9 +13,7 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
     "/events/:eventId/attendance",
     { preHandler: requireAuth },
     async (request, reply) => {
-      const event = await prisma.event.findUnique({
-        where: { id: request.params.eventId },
-      });
+      const event = await db.orm.Event.where({ id: request.params.eventId }).first();
       if (!event) {
         return reply.code(404).send({ error: "Event not found" });
       }
@@ -39,10 +37,10 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
 
         const userId = request.authUser!.id;
         const response = { status: input.status, comment: input.comment ?? null, isLate };
-        const attendance = await tx.attendance.upsert({
-          where: { eventId_userId: { eventId: current.id, userId } },
+        const attendance = await tx.orm.Attendance.where({ eventId: current.id, userId }).upsert({
           create: { eventId: current.id, userId, ...response },
           update: response,
+          conflictOn: ["eventId", "userId"],
         });
 
         return { attendance };
@@ -58,9 +56,7 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
     "/events/:eventId/attendance",
     { preHandler: requireAuth },
     async (request, reply) => {
-      const event = await prisma.event.findUnique({
-        where: { id: request.params.eventId },
-      });
+      const event = await db.orm.Event.where({ id: request.params.eventId }).first();
       if (!event) {
         return reply.code(404).send({ error: "Event not found" });
       }
@@ -69,24 +65,14 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
       if (!membership) return;
 
       const [members, attendances, guests] = await Promise.all([
-        prisma.membership.findMany({
-          where: { teamId: event.teamId },
-          include: {
-            user: { select: { id: true, displayName: true, playerPosition: true } },
-          },
-          orderBy: { joinedAt: "asc" },
-        }),
-        prisma.attendance.findMany({
-          where: { eventId: event.id },
-          orderBy: { updatedAt: "asc" },
-        }),
-        prisma.guestPlayer.findMany({
-          where: { eventId: event.id },
-          include: {
-            addedBy: { select: { id: true, displayName: true } },
-          },
-          orderBy: { createdAt: "asc" },
-        }),
+        db.orm.Membership.where({ teamId: event.teamId })
+          .include("user", (user) => user.select("id", "displayName", "playerPosition"))
+          .orderBy((membership) => membership.joinedAt.asc()).all(),
+        db.orm.Attendance.where({ eventId: event.id })
+          .orderBy((attendance) => attendance.updatedAt.asc()).all(),
+        db.orm.GuestPlayer.where({ eventId: event.id })
+          .include("addedBy", (user) => user.select("id", "displayName"))
+          .orderBy((guest) => guest.createdAt.asc()).all(),
       ]);
 
       const attendanceMap = new Map(attendances.map((a) => [a.userId, a]));
@@ -109,9 +95,9 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
       for (const member of members) {
         const att = attendanceMap.get(member.userId);
         const participant = {
-          userId: member.user.id,
-          displayName: member.user.displayName,
-          playerPosition: member.user.playerPosition,
+          userId: member.user!.id,
+          displayName: member.user!.displayName,
+          playerPosition: member.user!.playerPosition,
         };
         if (!att) {
           open.push({ ...participant, role: member.role });
@@ -140,7 +126,7 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
           name: g.name,
           note: g.note,
           addedById: g.addedById,
-          addedByName: g.addedBy.displayName,
+          addedByName: g.addedBy!.displayName,
           createdAt: g.createdAt,
         })),
         counts: {
@@ -160,9 +146,7 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
     "/events/:eventId/guests",
     { preHandler: requireAuth },
     async (request, reply) => {
-      const event = await prisma.event.findUnique({
-        where: { id: request.params.eventId },
-      });
+      const event = await db.orm.Event.where({ id: request.params.eventId }).first();
       if (!event) {
         return reply.code(404).send({ error: "Event not found" });
       }
@@ -177,17 +161,13 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
       const input = parseBody(createGuestSchema, request.body, reply);
       if (!input) return;
 
-      const guest = await prisma.guestPlayer.create({
-        data: {
+      const guest = await db.orm.GuestPlayer.create({
           eventId: event.id,
           name: input.name,
           note: input.note ?? null,
           addedById: request.authUser!.id,
-        },
-        include: {
-          addedBy: { select: { id: true, displayName: true } },
-        },
       });
+      const addedBy = await db.orm.User.where({ id: guest.addedById }).select("displayName").firstOrThrow();
 
       return reply.code(201).send({
         guest: {
@@ -196,7 +176,7 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
           name: guest.name,
           note: guest.note,
           addedById: guest.addedById,
-          addedByName: guest.addedBy.displayName,
+          addedByName: addedBy.displayName,
           createdAt: guest.createdAt,
         },
       });
@@ -208,16 +188,14 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
     { preHandler: requireAuth },
     async (request, reply) => {
       const { eventId, guestId } = request.params;
-      const guest = await prisma.guestPlayer.findFirst({
-        where: { id: guestId, eventId },
-        include: { event: { select: { teamId: true } } },
-      });
+      const guest = await db.orm.GuestPlayer.where({ id: guestId, eventId }).first();
 
       if (!guest) {
         return reply.code(404).send({ error: "Guest player not found" });
       }
 
-      const membership = await requireTeamRole(request, reply, guest.event.teamId);
+      const event = await db.orm.Event.where({ id: guest.eventId }).select("teamId").firstOrThrow();
+      const membership = await requireTeamRole(request, reply, event.teamId);
       if (!membership) return;
 
       const isCreator = guest.addedById === request.authUser!.id;
@@ -228,7 +206,7 @@ export async function registerAttendanceRoutes(app: FastifyInstance, config: App
           .send({ error: "Only the member who added this guest or a team admin can remove them" });
       }
 
-      await prisma.guestPlayer.delete({ where: { id: guest.id } });
+      await db.orm.GuestPlayer.where({ id: guest.id }).deleteFirst();
       return { ok: true };
     }
   );

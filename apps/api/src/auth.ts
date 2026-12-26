@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import argon2 from "argon2";
 import { SignJWT, jwtVerify } from "jose";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { prisma } from "./db.js";
+import { db } from "./db.js";
 import type { AppConfig } from "./env.js";
 
 export interface AuthUser {
@@ -78,12 +78,10 @@ export async function verifyAccessToken(token: string, secret: string): Promise<
 export async function createRefreshTokenRecord(userId: string): Promise<string> {
   const rawToken = generateOpaqueToken(32);
   const expiresAt = new Date(Date.now() + REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
-  await prisma.refreshToken.create({
-    data: {
+  await db.orm.RefreshToken.create({
       userId,
       tokenHash: hashToken(rawToken),
       expiresAt,
-    },
   });
   return rawToken;
 }
@@ -121,10 +119,8 @@ export function makeRequireAuth(config: AppConfig) {
       return;
     }
     // Load latest user display name / existence check
-    const user = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: { id: true, email: true, displayName: true },
-    });
+    const user = await db.orm.User.where({ id: payload.id })
+      .select("id", "email", "displayName").first();
     if (!user) {
       reply.code(401).send({ error: "User no longer exists" });
       return;
@@ -134,9 +130,5 @@ export function makeRequireAuth(config: AppConfig) {
 }
 
 export async function getTeamMembership(userId: string, teamId: string) {
-  return prisma.membership.findUnique({
-    where: {
-      userId_teamId: { userId, teamId },
-    },
-  });
+  return db.orm.Membership.where({ userId, teamId }).first();
 }

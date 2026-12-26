@@ -1,5 +1,6 @@
 {
   "name": "teamplaner",
+  "type": "module",
   "version": "0.1.0",
   "private": true,
   "workspaces": [
@@ -11,11 +12,20 @@
     "build": "npm run build --workspace=@teamplaner/shared && npm run build --workspace=@teamplaner/api && npm run build --workspace=@teamplaner/web",
     "test": "npm run test --workspace=@teamplaner/shared && npm run test --workspace=@teamplaner/api && npm run test --workspace=@teamplaner/web",
     "lint": "npm run lint --workspace=@teamplaner/shared && npm run lint --workspace=@teamplaner/api && npm run lint --workspace=@teamplaner/web",
-    "db:migrate": "npm run db:migrate --workspace=@teamplaner/api",
-    "db:seed": "npm run db:seed --workspace=@teamplaner/api"
+    "db:seed": "npm run db:seed --workspace=@teamplaner/api",
+    "contract:emit": "prisma contract emit",
+    "db:init": "prisma db init",
+    "db:update": "prisma db update",
+    "db:migrate": "npm run db:migrate --workspace=@teamplaner/api"
+  },
+  "overrides": {
+    "@mapbox/node-pre-gyp@2.0.3": {
+      "tar": "8.2.1"
+    }
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
+    "dotenv": "^17.4.2",
     "typescript": "^7.1.2"
   }
 }

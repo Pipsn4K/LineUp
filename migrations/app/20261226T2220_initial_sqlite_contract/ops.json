@@ -1,0 +1,1302 @@
+[
+  {
+    "id": "table.attendances",
+    "label": "Create table attendances",
+    "summary": "Creates table attendances with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "attendances"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"attendances\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "attendances"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"attendances\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"attendances\"",
+        "sql": "CREATE TABLE \"attendances\" (\n  \"comment\" TEXT,\n  \"event_id\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"is_late\" INTEGER NOT NULL DEFAULT 0,\n  \"status\" TEXT NOT NULL,\n  \"updated_at\" TEXT NOT NULL,\n  \"user_id\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"event_id\", \"user_id\"),\n  FOREIGN KEY (\"event_id\") REFERENCES \"events\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"attendances\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "attendances"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"attendances\""
+        }
+      },
+      {
+        "description": "verify table \"attendances\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('attendances')) = 7 AND (SELECT COUNT(*) FROM pragma_table_info('attendances') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('comment', 'text', 0, 0), ('event_id', 'text', 1, 0), ('id', 'text', 1, 1), ('is_late', 'integer', 1, 0), ('status', 'text', 1, 0), ('updated_at', 'text', 1, 0), ('user_id', 'text', 1, 0))) = 7"
+      }
+    ]
+  },
+  {
+    "id": "table.event_series",
+    "label": "Create table event_series",
+    "summary": "Creates table event_series with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "event_series"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"event_series\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "event_series"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"event_series\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"event_series\"",
+        "sql": "CREATE TABLE \"event_series\" (\n  \"created_at\" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),\n  \"created_by\" TEXT NOT NULL,\n  \"description\" TEXT,\n  \"end_time\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"location\" TEXT,\n  \"min_participants\" INTEGER,\n  \"response_deadline_hours\" INTEGER,\n  \"start_time\" TEXT NOT NULL,\n  \"team_id\" TEXT NOT NULL,\n  \"timezone\" TEXT NOT NULL DEFAULT 'Europe/Berlin',\n  \"title\" TEXT NOT NULL,\n  \"type\" TEXT NOT NULL DEFAULT 'TRAINING',\n  \"valid_from\" TEXT NOT NULL,\n  \"valid_until\" TEXT,\n  \"weekday\" INTEGER NOT NULL,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"created_by\") REFERENCES \"users\" (\"id\"),\n  FOREIGN KEY (\"team_id\") REFERENCES \"teams\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"event_series\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "event_series"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"event_series\""
+        }
+      },
+      {
+        "description": "verify table \"event_series\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('event_series')) = 16 AND (SELECT COUNT(*) FROM pragma_table_info('event_series') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('created_at', 'text', 1, 0), ('created_by', 'text', 1, 0), ('description', 'text', 0, 0), ('end_time', 'text', 1, 0), ('id', 'text', 1, 1), ('location', 'text', 0, 0), ('min_participants', 'integer', 0, 0), ('response_deadline_hours', 'integer', 0, 0), ('start_time', 'text', 1, 0), ('team_id', 'text', 1, 0), ('timezone', 'text', 1, 0), ('title', 'text', 1, 0), ('type', 'text', 1, 0), ('valid_from', 'text', 1, 0), ('valid_until', 'text', 0, 0), ('weekday', 'integer', 1, 0))) = 16"
+      }
+    ]
+  },
+  {
+    "id": "table.events",
+    "label": "Create table events",
+    "summary": "Creates table events with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"events\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "events"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"events\"",
+        "sql": "CREATE TABLE \"events\" (\n  \"cancelled\" INTEGER NOT NULL DEFAULT 0,\n  \"cancelled_by_series_end\" INTEGER NOT NULL DEFAULT 0,\n  \"created_at\" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),\n  \"description\" TEXT,\n  \"ends_at\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"location\" TEXT,\n  \"min_participants\" INTEGER,\n  \"occurrence_week\" TEXT,\n  \"response_deadline\" TEXT,\n  \"response_deadline_hours\" INTEGER,\n  \"schedule_override\" INTEGER NOT NULL DEFAULT 0,\n  \"series_id\" TEXT,\n  \"starts_at\" TEXT NOT NULL,\n  \"team_id\" TEXT NOT NULL,\n  \"title\" TEXT NOT NULL,\n  \"type\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"series_id\", \"occurrence_week\"),\n  FOREIGN KEY (\"series_id\") REFERENCES \"event_series\" (\"id\") ON DELETE SET NULL,\n  FOREIGN KEY (\"team_id\") REFERENCES \"teams\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"events\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "events"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"events\""
+        }
+      },
+      {
+        "description": "verify table \"events\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('events')) = 17 AND (SELECT COUNT(*) FROM pragma_table_info('events') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('cancelled', 'integer', 1, 0), ('cancelled_by_series_end', 'integer', 1, 0), ('created_at', 'text', 1, 0), ('description', 'text', 0, 0), ('ends_at', 'text', 1, 0), ('id', 'text', 1, 1), ('location', 'text', 0, 0), ('min_participants', 'integer', 0, 0), ('occurrence_week', 'text', 0, 0), ('response_deadline', 'text', 0, 0), ('response_deadline_hours', 'integer', 0, 0), ('schedule_override', 'integer', 1, 0), ('series_id', 'text', 0, 0), ('starts_at', 'text', 1, 0), ('team_id', 'text', 1, 0), ('title', 'text', 1, 0), ('type', 'text', 1, 0))) = 17"
+      }
+    ]
+  },
+  {
+    "id": "table.guest_players",
+    "label": "Create table guest_players",
+    "summary": "Creates table guest_players with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "guest_players"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"guest_players\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "guest_players"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"guest_players\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"guest_players\"",
+        "sql": "CREATE TABLE \"guest_players\" (\n  \"added_by\" TEXT NOT NULL,\n  \"created_at\" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),\n  \"event_id\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"note\" TEXT,\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"added_by\") REFERENCES \"users\" (\"id\"),\n  FOREIGN KEY (\"event_id\") REFERENCES \"events\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"guest_players\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "guest_players"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"guest_players\""
+        }
+      },
+      {
+        "description": "verify table \"guest_players\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('guest_players')) = 6 AND (SELECT COUNT(*) FROM pragma_table_info('guest_players') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('added_by', 'text', 1, 0), ('created_at', 'text', 1, 0), ('event_id', 'text', 1, 0), ('id', 'text', 1, 1), ('name', 'text', 1, 0), ('note', 'text', 0, 0))) = 6"
+      }
+    ]
+  },
+  {
+    "id": "table.invite_links",
+    "label": "Create table invite_links",
+    "summary": "Creates table invite_links with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "invite_links"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"invite_links\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "invite_links"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"invite_links\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"invite_links\"",
+        "sql": "CREATE TABLE \"invite_links\" (\n  \"created_at\" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),\n  \"created_by\" TEXT NOT NULL,\n  \"expires_at\" TEXT,\n  \"id\" TEXT NOT NULL,\n  \"max_uses\" INTEGER,\n  \"revoked_at\" TEXT,\n  \"team_id\" TEXT NOT NULL,\n  \"token\" TEXT NOT NULL,\n  \"uses_count\" INTEGER NOT NULL DEFAULT 0,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"token\"),\n  FOREIGN KEY (\"created_by\") REFERENCES \"users\" (\"id\"),\n  FOREIGN KEY (\"team_id\") REFERENCES \"teams\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"invite_links\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "invite_links"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"invite_links\""
+        }
+      },
+      {
+        "description": "verify table \"invite_links\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('invite_links')) = 9 AND (SELECT COUNT(*) FROM pragma_table_info('invite_links') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('created_at', 'text', 1, 0), ('created_by', 'text', 1, 0), ('expires_at', 'text', 0, 0), ('id', 'text', 1, 1), ('max_uses', 'integer', 0, 0), ('revoked_at', 'text', 0, 0), ('team_id', 'text', 1, 0), ('token', 'text', 1, 0), ('uses_count', 'integer', 1, 0))) = 9"
+      }
+    ]
+  },
+  {
+    "id": "table.memberships",
+    "label": "Create table memberships",
+    "summary": "Creates table memberships with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "memberships"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"memberships\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "memberships"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"memberships\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"memberships\"",
+        "sql": "CREATE TABLE \"memberships\" (\n  \"id\" TEXT NOT NULL,\n  \"is_trainer\" INTEGER NOT NULL DEFAULT 0,\n  \"joined_at\" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),\n  \"role\" TEXT NOT NULL DEFAULT 'MEMBER',\n  \"team_id\" TEXT NOT NULL,\n  \"user_id\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"user_id\", \"team_id\"),\n  FOREIGN KEY (\"team_id\") REFERENCES \"teams\" (\"id\") ON DELETE CASCADE,\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"memberships\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "memberships"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"memberships\""
+        }
+      },
+      {
+        "description": "verify table \"memberships\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('memberships')) = 6 AND (SELECT COUNT(*) FROM pragma_table_info('memberships') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('id', 'text', 1, 1), ('is_trainer', 'integer', 1, 0), ('joined_at', 'text', 1, 0), ('role', 'text', 1, 0), ('team_id', 'text', 1, 0), ('user_id', 'text', 1, 0))) = 6"
+      }
+    ]
+  },
+  {
+    "id": "table.refresh_tokens",
+    "label": "Create table refresh_tokens",
+    "summary": "Creates table refresh_tokens with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "refresh_tokens"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"refresh_tokens\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "refresh_tokens"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"refresh_tokens\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"refresh_tokens\"",
+        "sql": "CREATE TABLE \"refresh_tokens\" (\n  \"created_at\" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),\n  \"expires_at\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"revoked_at\" TEXT,\n  \"token_hash\" TEXT NOT NULL,\n  \"user_id\" TEXT NOT NULL,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"token_hash\"),\n  FOREIGN KEY (\"user_id\") REFERENCES \"users\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"refresh_tokens\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "refresh_tokens"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"refresh_tokens\""
+        }
+      },
+      {
+        "description": "verify table \"refresh_tokens\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('refresh_tokens')) = 6 AND (SELECT COUNT(*) FROM pragma_table_info('refresh_tokens') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('created_at', 'text', 1, 0), ('expires_at', 'text', 1, 0), ('id', 'text', 1, 1), ('revoked_at', 'text', 0, 0), ('token_hash', 'text', 1, 0), ('user_id', 'text', 1, 0))) = 6"
+      }
+    ]
+  },
+  {
+    "id": "table.team_logos",
+    "label": "Create table team_logos",
+    "summary": "Creates table team_logos with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "team_logos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"team_logos\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "team_logos"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"team_logos\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"team_logos\"",
+        "sql": "CREATE TABLE \"team_logos\" (\n  \"content_type\" TEXT NOT NULL,\n  \"image\" BLOB NOT NULL,\n  \"team_id\" TEXT NOT NULL,\n  PRIMARY KEY (\"team_id\"),\n  FOREIGN KEY (\"team_id\") REFERENCES \"teams\" (\"id\") ON DELETE CASCADE\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"team_logos\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "team_logos"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"team_logos\""
+        }
+      },
+      {
+        "description": "verify table \"team_logos\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('team_logos')) = 3 AND (SELECT COUNT(*) FROM pragma_table_info('team_logos') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('content_type', 'text', 1, 0), ('image', 'blob', 1, 0), ('team_id', 'text', 1, 1))) = 3"
+      }
+    ]
+  },
+  {
+    "id": "table.teams",
+    "label": "Create table teams",
+    "summary": "Creates table teams with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "teams"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"teams\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "teams"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"teams\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"teams\"",
+        "sql": "CREATE TABLE \"teams\" (\n  \"created_at\" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),\n  \"created_by\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"name\" TEXT NOT NULL,\n  \"sport\" TEXT NOT NULL DEFAULT 'volleyball',\n  PRIMARY KEY (\"id\"),\n  FOREIGN KEY (\"created_by\") REFERENCES \"users\" (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"teams\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "teams"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"teams\""
+        }
+      },
+      {
+        "description": "verify table \"teams\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('teams')) = 5 AND (SELECT COUNT(*) FROM pragma_table_info('teams') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('created_at', 'text', 1, 0), ('created_by', 'text', 1, 0), ('id', 'text', 1, 1), ('name', 'text', 1, 0), ('sport', 'text', 1, 0))) = 5"
+      }
+    ]
+  },
+  {
+    "id": "table.users",
+    "label": "Create table users",
+    "summary": "Creates table users with required columns",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "table",
+        "name": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"users\" does not exist",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "users"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"users\"",
+        "sql": "CREATE TABLE \"users\" (\n  \"created_at\" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),\n  \"display_name\" TEXT NOT NULL,\n  \"email\" TEXT NOT NULL,\n  \"id\" TEXT NOT NULL,\n  \"password_hash\" TEXT NOT NULL,\n  \"player_position\" TEXT,\n  PRIMARY KEY (\"id\"),\n  UNIQUE (\"email\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"users\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "table",
+          "users"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"users\""
+        }
+      },
+      {
+        "description": "verify table \"users\" has exactly its columns",
+        "sql": "SELECT (SELECT COUNT(*) FROM pragma_table_info('users')) = 6 AND (SELECT COUNT(*) FROM pragma_table_info('users') WHERE (name, LOWER(type), \"notnull\", pk) IN (VALUES ('created_at', 'text', 1, 0), ('display_name', 'text', 1, 0), ('email', 'text', 1, 0), ('id', 'text', 1, 1), ('password_hash', 'text', 1, 0), ('player_position', 'text', 0, 0))) = 6"
+      }
+    ]
+  },
+  {
+    "id": "index.attendances.attendances_event_id_idx_a0568112",
+    "label": "Create index attendances_event_id_idx_a0568112 on attendances",
+    "summary": "Creates index attendances_event_id_idx_a0568112 on attendances",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "attendances_event_id_idx_a0568112",
+        "table": "attendances"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"attendances_event_id_idx_a0568112\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "attendances_event_id_idx_a0568112"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"attendances_event_id_idx_a0568112\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"attendances_event_id_idx_a0568112\"",
+        "sql": "CREATE INDEX \"attendances_event_id_idx_a0568112\" ON \"attendances\" (\"event_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"attendances_event_id_idx_a0568112\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "attendances_event_id_idx_a0568112"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"attendances_event_id_idx_a0568112\""
+        }
+      },
+      {
+        "description": "verify index \"attendances_event_id_idx_a0568112\" on \"attendances\" covers (event_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('attendances') WHERE name = 'attendances_event_id_idx_a0568112' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('attendances_event_id_idx_a0568112') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('attendances_event_id_idx_a0568112') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'event_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.attendances.attendances_user_id_idx_6c952402",
+    "label": "Create index attendances_user_id_idx_6c952402 on attendances",
+    "summary": "Creates index attendances_user_id_idx_6c952402 on attendances",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "attendances_user_id_idx_6c952402",
+        "table": "attendances"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"attendances_user_id_idx_6c952402\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "attendances_user_id_idx_6c952402"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"attendances_user_id_idx_6c952402\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"attendances_user_id_idx_6c952402\"",
+        "sql": "CREATE INDEX \"attendances_user_id_idx_6c952402\" ON \"attendances\" (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"attendances_user_id_idx_6c952402\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "attendances_user_id_idx_6c952402"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"attendances_user_id_idx_6c952402\""
+        }
+      },
+      {
+        "description": "verify index \"attendances_user_id_idx_6c952402\" on \"attendances\" covers (user_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('attendances') WHERE name = 'attendances_user_id_idx_6c952402' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('attendances_user_id_idx_6c952402') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('attendances_user_id_idx_6c952402') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'user_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.event_series.event_series_created_by_idx_e13bb8bf",
+    "label": "Create index event_series_created_by_idx_e13bb8bf on event_series",
+    "summary": "Creates index event_series_created_by_idx_e13bb8bf on event_series",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "event_series_created_by_idx_e13bb8bf",
+        "table": "event_series"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"event_series_created_by_idx_e13bb8bf\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "event_series_created_by_idx_e13bb8bf"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"event_series_created_by_idx_e13bb8bf\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"event_series_created_by_idx_e13bb8bf\"",
+        "sql": "CREATE INDEX \"event_series_created_by_idx_e13bb8bf\" ON \"event_series\" (\"created_by\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"event_series_created_by_idx_e13bb8bf\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "event_series_created_by_idx_e13bb8bf"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"event_series_created_by_idx_e13bb8bf\""
+        }
+      },
+      {
+        "description": "verify index \"event_series_created_by_idx_e13bb8bf\" on \"event_series\" covers (created_by)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('event_series') WHERE name = 'event_series_created_by_idx_e13bb8bf' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('event_series_created_by_idx_e13bb8bf') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('event_series_created_by_idx_e13bb8bf') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'created_by', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.event_series.event_series_team_id_idx_d177da93",
+    "label": "Create index event_series_team_id_idx_d177da93 on event_series",
+    "summary": "Creates index event_series_team_id_idx_d177da93 on event_series",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "event_series_team_id_idx_d177da93",
+        "table": "event_series"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"event_series_team_id_idx_d177da93\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "event_series_team_id_idx_d177da93"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"event_series_team_id_idx_d177da93\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"event_series_team_id_idx_d177da93\"",
+        "sql": "CREATE INDEX \"event_series_team_id_idx_d177da93\" ON \"event_series\" (\"team_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"event_series_team_id_idx_d177da93\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "event_series_team_id_idx_d177da93"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"event_series_team_id_idx_d177da93\""
+        }
+      },
+      {
+        "description": "verify index \"event_series_team_id_idx_d177da93\" on \"event_series\" covers (team_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('event_series') WHERE name = 'event_series_team_id_idx_d177da93' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('event_series_team_id_idx_d177da93') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('event_series_team_id_idx_d177da93') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'team_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.events.events_series_id_idx_57e32972",
+    "label": "Create index events_series_id_idx_57e32972 on events",
+    "summary": "Creates index events_series_id_idx_57e32972 on events",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "events_series_id_idx_57e32972",
+        "table": "events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"events_series_id_idx_57e32972\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "events_series_id_idx_57e32972"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"events_series_id_idx_57e32972\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"events_series_id_idx_57e32972\"",
+        "sql": "CREATE INDEX \"events_series_id_idx_57e32972\" ON \"events\" (\"series_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"events_series_id_idx_57e32972\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "events_series_id_idx_57e32972"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"events_series_id_idx_57e32972\""
+        }
+      },
+      {
+        "description": "verify index \"events_series_id_idx_57e32972\" on \"events\" covers (series_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('events') WHERE name = 'events_series_id_idx_57e32972' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('events_series_id_idx_57e32972') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('events_series_id_idx_57e32972') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'series_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.events.events_team_id_idx_d177da93",
+    "label": "Create index events_team_id_idx_d177da93 on events",
+    "summary": "Creates index events_team_id_idx_d177da93 on events",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "events_team_id_idx_d177da93",
+        "table": "events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"events_team_id_idx_d177da93\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "events_team_id_idx_d177da93"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"events_team_id_idx_d177da93\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"events_team_id_idx_d177da93\"",
+        "sql": "CREATE INDEX \"events_team_id_idx_d177da93\" ON \"events\" (\"team_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"events_team_id_idx_d177da93\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "events_team_id_idx_d177da93"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"events_team_id_idx_d177da93\""
+        }
+      },
+      {
+        "description": "verify index \"events_team_id_idx_d177da93\" on \"events\" covers (team_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('events') WHERE name = 'events_team_id_idx_d177da93' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('events_team_id_idx_d177da93') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('events_team_id_idx_d177da93') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'team_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.events.events_team_id_starts_at_idx_dab0137a",
+    "label": "Create index events_team_id_starts_at_idx_dab0137a on events",
+    "summary": "Creates index events_team_id_starts_at_idx_dab0137a on events",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "events_team_id_starts_at_idx_dab0137a",
+        "table": "events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"events_team_id_starts_at_idx_dab0137a\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "events_team_id_starts_at_idx_dab0137a"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"events_team_id_starts_at_idx_dab0137a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"events_team_id_starts_at_idx_dab0137a\"",
+        "sql": "CREATE INDEX \"events_team_id_starts_at_idx_dab0137a\" ON \"events\" (\"team_id\", \"starts_at\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"events_team_id_starts_at_idx_dab0137a\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "events_team_id_starts_at_idx_dab0137a"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"events_team_id_starts_at_idx_dab0137a\""
+        }
+      },
+      {
+        "description": "verify index \"events_team_id_starts_at_idx_dab0137a\" on \"events\" covers (team_id, starts_at)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('events') WHERE name = 'events_team_id_starts_at_idx_dab0137a' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('events_team_id_starts_at_idx_dab0137a') WHERE \"key\" = 1)) = 2 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('events_team_id_starts_at_idx_dab0137a') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'team_id', 0), (1, 'starts_at', 0))) = 2"
+      }
+    ]
+  },
+  {
+    "id": "index.guest_players.guest_players_added_by_idx_fb1e0541",
+    "label": "Create index guest_players_added_by_idx_fb1e0541 on guest_players",
+    "summary": "Creates index guest_players_added_by_idx_fb1e0541 on guest_players",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "guest_players_added_by_idx_fb1e0541",
+        "table": "guest_players"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"guest_players_added_by_idx_fb1e0541\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "guest_players_added_by_idx_fb1e0541"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"guest_players_added_by_idx_fb1e0541\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"guest_players_added_by_idx_fb1e0541\"",
+        "sql": "CREATE INDEX \"guest_players_added_by_idx_fb1e0541\" ON \"guest_players\" (\"added_by\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"guest_players_added_by_idx_fb1e0541\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "guest_players_added_by_idx_fb1e0541"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"guest_players_added_by_idx_fb1e0541\""
+        }
+      },
+      {
+        "description": "verify index \"guest_players_added_by_idx_fb1e0541\" on \"guest_players\" covers (added_by)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('guest_players') WHERE name = 'guest_players_added_by_idx_fb1e0541' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('guest_players_added_by_idx_fb1e0541') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('guest_players_added_by_idx_fb1e0541') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'added_by', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.guest_players.guest_players_event_id_idx_a0568112",
+    "label": "Create index guest_players_event_id_idx_a0568112 on guest_players",
+    "summary": "Creates index guest_players_event_id_idx_a0568112 on guest_players",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "guest_players_event_id_idx_a0568112",
+        "table": "guest_players"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"guest_players_event_id_idx_a0568112\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "guest_players_event_id_idx_a0568112"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"guest_players_event_id_idx_a0568112\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"guest_players_event_id_idx_a0568112\"",
+        "sql": "CREATE INDEX \"guest_players_event_id_idx_a0568112\" ON \"guest_players\" (\"event_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"guest_players_event_id_idx_a0568112\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "guest_players_event_id_idx_a0568112"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"guest_players_event_id_idx_a0568112\""
+        }
+      },
+      {
+        "description": "verify index \"guest_players_event_id_idx_a0568112\" on \"guest_players\" covers (event_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('guest_players') WHERE name = 'guest_players_event_id_idx_a0568112' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('guest_players_event_id_idx_a0568112') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('guest_players_event_id_idx_a0568112') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'event_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.invite_links.invite_links_created_by_idx_e13bb8bf",
+    "label": "Create index invite_links_created_by_idx_e13bb8bf on invite_links",
+    "summary": "Creates index invite_links_created_by_idx_e13bb8bf on invite_links",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "invite_links_created_by_idx_e13bb8bf",
+        "table": "invite_links"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"invite_links_created_by_idx_e13bb8bf\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "invite_links_created_by_idx_e13bb8bf"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"invite_links_created_by_idx_e13bb8bf\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"invite_links_created_by_idx_e13bb8bf\"",
+        "sql": "CREATE INDEX \"invite_links_created_by_idx_e13bb8bf\" ON \"invite_links\" (\"created_by\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"invite_links_created_by_idx_e13bb8bf\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "invite_links_created_by_idx_e13bb8bf"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"invite_links_created_by_idx_e13bb8bf\""
+        }
+      },
+      {
+        "description": "verify index \"invite_links_created_by_idx_e13bb8bf\" on \"invite_links\" covers (created_by)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('invite_links') WHERE name = 'invite_links_created_by_idx_e13bb8bf' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('invite_links_created_by_idx_e13bb8bf') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('invite_links_created_by_idx_e13bb8bf') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'created_by', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.invite_links.invite_links_team_id_idx_d177da93",
+    "label": "Create index invite_links_team_id_idx_d177da93 on invite_links",
+    "summary": "Creates index invite_links_team_id_idx_d177da93 on invite_links",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "invite_links_team_id_idx_d177da93",
+        "table": "invite_links"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"invite_links_team_id_idx_d177da93\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "invite_links_team_id_idx_d177da93"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"invite_links_team_id_idx_d177da93\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"invite_links_team_id_idx_d177da93\"",
+        "sql": "CREATE INDEX \"invite_links_team_id_idx_d177da93\" ON \"invite_links\" (\"team_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"invite_links_team_id_idx_d177da93\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "invite_links_team_id_idx_d177da93"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"invite_links_team_id_idx_d177da93\""
+        }
+      },
+      {
+        "description": "verify index \"invite_links_team_id_idx_d177da93\" on \"invite_links\" covers (team_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('invite_links') WHERE name = 'invite_links_team_id_idx_d177da93' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('invite_links_team_id_idx_d177da93') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('invite_links_team_id_idx_d177da93') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'team_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.memberships.memberships_team_id_idx_d177da93",
+    "label": "Create index memberships_team_id_idx_d177da93 on memberships",
+    "summary": "Creates index memberships_team_id_idx_d177da93 on memberships",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "memberships_team_id_idx_d177da93",
+        "table": "memberships"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memberships_team_id_idx_d177da93\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "memberships_team_id_idx_d177da93"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memberships_team_id_idx_d177da93\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memberships_team_id_idx_d177da93\"",
+        "sql": "CREATE INDEX \"memberships_team_id_idx_d177da93\" ON \"memberships\" (\"team_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memberships_team_id_idx_d177da93\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "memberships_team_id_idx_d177da93"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"memberships_team_id_idx_d177da93\""
+        }
+      },
+      {
+        "description": "verify index \"memberships_team_id_idx_d177da93\" on \"memberships\" covers (team_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('memberships') WHERE name = 'memberships_team_id_idx_d177da93' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('memberships_team_id_idx_d177da93') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('memberships_team_id_idx_d177da93') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'team_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.memberships.memberships_user_id_idx_6c952402",
+    "label": "Create index memberships_user_id_idx_6c952402 on memberships",
+    "summary": "Creates index memberships_user_id_idx_6c952402 on memberships",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "memberships_user_id_idx_6c952402",
+        "table": "memberships"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memberships_user_id_idx_6c952402\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "memberships_user_id_idx_6c952402"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memberships_user_id_idx_6c952402\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memberships_user_id_idx_6c952402\"",
+        "sql": "CREATE INDEX \"memberships_user_id_idx_6c952402\" ON \"memberships\" (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memberships_user_id_idx_6c952402\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "memberships_user_id_idx_6c952402"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"memberships_user_id_idx_6c952402\""
+        }
+      },
+      {
+        "description": "verify index \"memberships_user_id_idx_6c952402\" on \"memberships\" covers (user_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('memberships') WHERE name = 'memberships_user_id_idx_6c952402' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('memberships_user_id_idx_6c952402') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('memberships_user_id_idx_6c952402') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'user_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.refresh_tokens.refresh_tokens_user_id_idx_6c952402",
+    "label": "Create index refresh_tokens_user_id_idx_6c952402 on refresh_tokens",
+    "summary": "Creates index refresh_tokens_user_id_idx_6c952402 on refresh_tokens",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "refresh_tokens_user_id_idx_6c952402",
+        "table": "refresh_tokens"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"refresh_tokens_user_id_idx_6c952402\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "refresh_tokens_user_id_idx_6c952402"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"refresh_tokens_user_id_idx_6c952402\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"refresh_tokens_user_id_idx_6c952402\"",
+        "sql": "CREATE INDEX \"refresh_tokens_user_id_idx_6c952402\" ON \"refresh_tokens\" (\"user_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"refresh_tokens_user_id_idx_6c952402\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "refresh_tokens_user_id_idx_6c952402"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"refresh_tokens_user_id_idx_6c952402\""
+        }
+      },
+      {
+        "description": "verify index \"refresh_tokens_user_id_idx_6c952402\" on \"refresh_tokens\" covers (user_id)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('refresh_tokens') WHERE name = 'refresh_tokens_user_id_idx_6c952402' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('refresh_tokens_user_id_idx_6c952402') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('refresh_tokens_user_id_idx_6c952402') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'user_id', 0))) = 1"
+      }
+    ]
+  },
+  {
+    "id": "index.teams.teams_created_by_idx_e13bb8bf",
+    "label": "Create index teams_created_by_idx_e13bb8bf on teams",
+    "summary": "Creates index teams_created_by_idx_e13bb8bf on teams",
+    "operationClass": "additive",
+    "target": {
+      "id": "sqlite",
+      "details": {
+        "objectType": "index",
+        "name": "teams_created_by_idx_e13bb8bf",
+        "table": "teams"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"teams_created_by_idx_e13bb8bf\" is missing",
+        "sql": "SELECT COUNT(*) = 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "teams_created_by_idx_e13bb8bf"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"teams_created_by_idx_e13bb8bf\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"teams_created_by_idx_e13bb8bf\"",
+        "sql": "CREATE INDEX \"teams_created_by_idx_e13bb8bf\" ON \"teams\" (\"created_by\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"teams_created_by_idx_e13bb8bf\" exists",
+        "sql": "SELECT COUNT(*) > 0 AS \"result\" FROM \"sqlite_master\" WHERE (\"type\" = ?1 AND \"name\" = ?2)",
+        "params": [
+          "index",
+          "teams_created_by_idx_e13bb8bf"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"teams_created_by_idx_e13bb8bf\""
+        }
+      },
+      {
+        "description": "verify index \"teams_created_by_idx_e13bb8bf\" on \"teams\" covers (created_by)",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pragma_index_list('teams') WHERE name = 'teams_created_by_idx_e13bb8bf' AND \"unique\" = 0) AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('teams_created_by_idx_e13bb8bf') WHERE \"key\" = 1)) = 1 AND (SELECT COUNT(*) FROM (SELECT seqno, name, \"desc\" FROM pragma_index_xinfo('teams_created_by_idx_e13bb8bf') WHERE \"key\" = 1) WHERE (seqno, name, \"desc\") IN (VALUES (0, 'created_by', 0))) = 1"
+      }
+    ]
+  }
+]

@@ -1,5 +1,5 @@
 import { buildApp } from "./app.js";
-import { prisma } from "./db.js";
+import { db } from "./db.js";
 import { ensureRollingEventsForAllSeries } from "./series.js";
 
 async function main() {
@@ -16,7 +16,7 @@ async function main() {
   const shutdown = async () => {
     clearInterval(dailyTimer);
     await app.close();
-    await prisma.$disconnect();
+    await db.close();
     process.exit(0);
   };
 
@@ -29,6 +29,6 @@ async function main() {
 
 main().catch(async (err) => {
   console.error(err);
-  await prisma.$disconnect();
+  await db.close();
   process.exit(1);
 });
