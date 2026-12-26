@@ -33,34 +33,20 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function PublicOnly({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  if (user) return <Navigate to="/teams" replace />;
-  return <>{children}</>;
-}
-
 function AppRoutes() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<Navigate to="/teams" replace />} />
         <Route
-          path="/login"
+          path="/"
           element={
-            <PublicOnly>
-              <AuthPage mode="login" />
-            </PublicOnly>
+            <RequireAuth>
+              <TeamsPage key="start" openSingleTeam />
+            </RequireAuth>
           }
         />
-        <Route
-          path="/register"
-          element={
-            <PublicOnly>
-              <AuthPage mode="register" />
-            </PublicOnly>
-          }
-        />
+        <Route path="/login" element={<AuthPage mode="login" />} />
+        <Route path="/register" element={<AuthPage mode="register" />} />
         <Route path="/join/:token" element={<JoinPage />} />
 
         <Route
