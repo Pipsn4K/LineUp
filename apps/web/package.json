@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@teamplaner/shared": "*",
-    "lucide-react": "^0.469.0",
+    "lucide-react": "^1.95.0",
     "luxon": "^3.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
