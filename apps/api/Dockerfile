@@ -5,6 +5,7 @@ RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists
 
 COPY package.json ./
 COPY package-lock.json ./
+COPY prisma.config.ts ./
 COPY packages/shared/package.json ./packages/shared/
 COPY apps/api/package.json ./apps/api/
 
