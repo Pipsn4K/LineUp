@@ -96,6 +96,18 @@ export const translations = {
       createAccountLink: "Konto erstellen",
       alreadyHaveAccount: "Bereits ein Konto?",
       logInLink: "Anmelden",
+      invalidCredentials:
+        "E-Mail-Adresse oder Passwort ist nicht korrekt. Prüfe die Schreibweise und versuche es erneut.",
+      accountAlreadyExists: "Für diese E-Mail-Adresse gibt es bereits ein Konto. Melde dich stattdessen an.",
+      invalidInput: "Die Eingaben wurden abgelehnt. Prüfe deine E-Mail-Adresse und das Passwort.",
+      tooManyAttempts: "Zu viele Versuche. Bitte warte kurz und versuche es dann erneut.",
+      connectionFailed:
+        "Der Anmeldedienst ist nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.",
+      serverError: (status: number) =>
+        `Der Anmeldedienst meldet einen Serverfehler (HTTP ${status}). Bitte versuche es später erneut.`,
+      requestFailed: (status: number) =>
+        `Die Anmeldung ist fehlgeschlagen (HTTP ${status}). Bitte versuche es erneut.`,
+      unexpectedError: "Unerwarteter Fehler bei der Anmeldung. Bitte lade die Seite neu und versuche es erneut.",
     },
     teams: {
       title: "Meine Teams",
@@ -426,6 +438,16 @@ export const translations = {
       createAccountLink: "Create an account",
       alreadyHaveAccount: "Already have an account?",
       logInLink: "Log in",
+      invalidCredentials: "The email address or password is incorrect. Check both and try again.",
+      accountAlreadyExists: "An account already exists for this email address. Please log in instead.",
+      invalidInput: "The submitted details were rejected. Check your email address and password.",
+      tooManyAttempts: "Too many attempts. Wait a moment, then try again.",
+      connectionFailed: "The sign-in service could not be reached. Check your internet connection and try again.",
+      serverError: (status: number) =>
+        `The sign-in service reported a server error (HTTP ${status}). Please try again later.`,
+      requestFailed: (status: number) =>
+        `Sign-in failed (HTTP ${status}). Please try again.`,
+      unexpectedError: "An unexpected sign-in error occurred. Reload the page and try again.",
     },
     teams: {
       title: "My Teams",

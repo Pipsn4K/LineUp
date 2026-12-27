@@ -21,6 +21,20 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const getErrorMessage = (err: unknown) => {
+    if (err instanceof ApiError) {
+      if (err.status === 401 && mode === "login") return t.auth.invalidCredentials;
+      if (err.status === 409 && mode === "register") return t.auth.accountAlreadyExists;
+      if (err.status === 400) return t.auth.invalidInput;
+      if (err.status === 429) return t.auth.tooManyAttempts;
+      if (err.status >= 500) return t.auth.serverError(err.status);
+      return t.auth.requestFailed(err.status);
+    }
+
+    if (err instanceof TypeError) return t.auth.connectionFailed;
+    return t.auth.unexpectedError;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -38,7 +52,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         state: matchPath("/join/:token", redirect) ? { acceptInviteFor: user.id } : undefined,
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.common.genericError);
+      setError(getErrorMessage(err));
       setSubmitting(false);
     }
   };
